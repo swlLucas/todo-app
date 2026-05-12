@@ -40,7 +40,12 @@
       "Bash(scp /tmp/toDo_v3.3.tar.gz root@115.190.233.2:/tmp/toDo_v3.3.tar.gz)",
       "Bash(git -C D:/ClaudeCodeProject/toDo init --initial-branch=main)",
       "Bash(git -C D:/ClaudeCodeProject/toDo init -b main)",
-      "Bash(git add *)"
+      "Bash(git add *)",
+      "Bash(grep -E \"\\\\.env$|\\\\.tar\\\\.gz$|\\\\.backup$\")",
+      "Bash(git commit -m ' *)",
+      "Bash(git tag *)",
+      "Bash(ls \"C:/Users/17826/.claude/projects/\" 2>/dev/null)",
+      "Bash(mkdir -p \"C:/Users/17826/.claude/projects/D--ClaudeCodeProject-toDo/memory\")"
     ]
   }
 }

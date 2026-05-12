@@ -33,16 +33,6 @@
 | 构建 | Vite |
 | 微信适配 | OAuth 网页授权 + 移动端 375px 响应式 + Object.hasOwn polyfill |
 
-### H5 移动端 (todo-h5)
-| 组件 | 技术 |
-|------|------|
-| 语言 | TypeScript |
-| 框架 | Vue 3 + Composition API |
-| UI 组件库 | Vant 4 |
-| 状态管理 | Pinia |
-| 路由 | Vue Router |
-| 构建 | Vite |
-
 ### 部署
 - Docker + docker-compose
 - 时区固定为 `Asia/Shanghai`
@@ -145,19 +135,6 @@ todo-v4.1/
 │       │   ├── ApiDocsView.vue         # API 文档（Swagger UI 内嵌 + JWT 自动注入）
 │       ├── types/index.ts             # TypeScript 类型定义
 │       └── styles/global.css          # 全局样式
-│
-├── todo-h5/                           # Vue 3 + Vant 4 移动端 H5
-│   ├── Dockerfile                     # nginx-alpine 生产镜像
-│   ├── nginx/default.conf
-│   └── src/
-│       ├── main.ts                    # 入口：注册 Vant 4 + Pinia + Router
-│       ├── App.vue                    # Tabbar 导航布局
-│       ├── router/index.ts
-│       ├── api/                       # fetch 封装 + 自动 refresh
-│       ├── stores/                    # auth / task / notification
-│       ├── views/                     # Auth / Home / Stats / Notification / Me
-│       ├── types/index.ts
-│       └── utils/date.ts              # 日期工具函数
 ```
 
 ---

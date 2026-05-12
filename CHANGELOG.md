@@ -20,7 +20,6 @@
 - 用户多平台绑定 — `user_wechat_bindings.app_type` 字段区分 `miniprogram` / `mp`
 - 登录页微信按钮 — `LoginView.vue` 新增绿色「微信一键登录」按钮 + OAuth 回调处理
 - 移动端快捷入口 — 手机端底部新增模板/标签/备份/番剧/统计按钮栏
-- H5 轻量版 — 新建 `todo-h5/`（Vue 3 + Vant 4），MVP 完成
 
 ### Fixed
 - 日历 500 错误 — `CalendarView.loadMonth()` 月末日期改用 `new Date().getDate()` 计算

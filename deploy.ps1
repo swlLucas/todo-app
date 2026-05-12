@@ -72,8 +72,6 @@ Push-Location ..
 tar \
     --exclude="$ProjectName/todo-vue/node_modules" \
     --exclude="$ProjectName/todo-vue/.vite" \
-    --exclude="$ProjectName/todo-h5/node_modules" \
-    --exclude="$ProjectName/todo-h5/.vite" \
     --exclude="$ProjectName/todo-backend/target/classes" \
     --exclude="$ProjectName/todo-backend/target/test-classes" \
     --exclude="$ProjectName/todo-backend/target/generated-sources" \

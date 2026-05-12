@@ -19,11 +19,6 @@ todo-vue/npm-debug.log*
 todo-vue/yarn-debug.log*
 todo-vue/yarn-error.log*
 
-# H5 移动端
-todo-h5/node_modules/
-todo-h5/dist/
-todo-h5/.vite/
-
 # IDE
 .vscode/
 .idea/
