@@ -5,6 +5,13 @@ echo "===== Todo App 部署脚本 ====="
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 cd "$SCRIPT_DIR"
 
+# 显示版本信息
+if git rev-parse --git-dir > /dev/null 2>&1; then
+  VERSION=$(git describe --tags --abbrev=0 2>/dev/null || echo "no tags")
+  echo "当前版本: $VERSION"
+  echo ""
+fi
+
 # 检查构建产物是否存在
 if [ ! -f todo-backend/target/todo-backend-*.jar ]; then
   echo "✗ 未找到后端 jar，请先在本地执行："

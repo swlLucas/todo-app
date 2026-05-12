@@ -1,4 +1,4 @@
-# Todo App v4.1 — CLAUDE.md
+# Todo App v4.1.0 — CLAUDE.md
 
 ## 项目概览
 
@@ -32,6 +32,16 @@
 | API 客户端 | @hey-api/client-fetch + @hey-api/openapi-ts（类型自动生成） |
 | 构建 | Vite |
 | 微信适配 | OAuth 网页授权 + 移动端 375px 响应式 + Object.hasOwn polyfill |
+
+### H5 移动端 (todo-h5)
+| 组件 | 技术 |
+|------|------|
+| 语言 | TypeScript |
+| 框架 | Vue 3 + Composition API |
+| UI 组件库 | Vant 4 |
+| 状态管理 | Pinia |
+| 路由 | Vue Router |
+| 构建 | Vite |
 
 ### 部署
 - Docker + docker-compose
@@ -135,6 +145,19 @@ todo-v4.1/
 │       │   ├── ApiDocsView.vue         # API 文档（Swagger UI 内嵌 + JWT 自动注入）
 │       ├── types/index.ts             # TypeScript 类型定义
 │       └── styles/global.css          # 全局样式
+│
+├── todo-h5/                           # Vue 3 + Vant 4 移动端 H5
+│   ├── Dockerfile                     # nginx-alpine 生产镜像
+│   ├── nginx/default.conf
+│   └── src/
+│       ├── main.ts                    # 入口：注册 Vant 4 + Pinia + Router
+│       ├── App.vue                    # Tabbar 导航布局
+│       ├── router/index.ts
+│       ├── api/                       # fetch 封装 + 自动 refresh
+│       ├── stores/                    # auth / task / notification
+│       ├── views/                     # Auth / Home / Stats / Notification / Me
+│       ├── types/index.ts
+│       └── utils/date.ts              # 日期工具函数
 ```
 
 ---
@@ -361,8 +384,17 @@ npx vue-tsc --noEmit
 cd todo-backend && mvn clean package -DskipTests
 cd todo-vue && npm run build
 
-# 2. 在项目根目录执行部署脚本
+# 2. 确认 CHANGELOG.md 已更新，工作区干净
+git status
+
+# 3. 在项目根目录执行部署脚本（会提示输入版本号）
+.\deploy.ps1 -Version v4.2.0
+
+# 或手动部署：
 bash deploy.sh
+
+# 4. 部署成功后推送 tag
+git push origin main --tags
 
 # 访问 http://115.190.233.2:3000
 ```
@@ -668,6 +700,52 @@ qmd embed
 | 歧义查询 | 加 `intent` | 如搜索 "performance" 时指定上下文 |
 
 **Lex 语法**：`"精确短语"`（引号）、`-排除词`（减号前缀）、`术语`（前缀匹配）
+
+---
+
+## 版本管理与发布
+
+### 版本号规范
+- 遵循 [语义化版本 (SemVer)](https://semver.org/lang/zh-CN/)：`主版本.次版本.修订号`（如 `v4.1.0`）
+- **主版本 (MAJOR)**：不兼容的 API 变更、架构重大调整
+- **次版本 (MINOR)**：新增功能、向后兼容
+- **修订号 (PATCH)**：bug 修复、小改进
+
+### Git 工作流
+- **仓库**：本地仓库 `D:\ClaudeCodeProject\toDo`，当前未配置 remote
+- **分支**：默认 `main`，功能开发可选 `feature/*` 分支
+- **提交**：推荐 conventional commits 风格（`feat:`/`fix:`/`chore:`/`docs:`），但不强制
+- **Tag**：每次部署上线时创建带注释的 tag（`git tag -a vX.Y.Z -m "..."`）
+
+### Changelog 维护
+- 文件：`CHANGELOG.md`，遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 格式
+- 顶部 `[Unreleased]` 区域存放尚未发布的变更
+- **发布前**：将 `[Unreleased]` 下的条目移至新版本，填写发布日期
+- 分类标签：`Added`（新功能）、`Fixed`（修复）、`Changed`（变更）
+
+### 发布检查清单
+1. [ ] `git status` 确认工作区干净
+2. [ ] `CHANGELOG.md` 已更新：`[Unreleased]` → 新版本号 + 日期
+3. [ ] 后端测试通过：`cd todo-backend && mvn test`
+4. [ ] 前端构建通过：`cd todo-vue && npm run build`
+5. [ ] 运行部署：`.\deploy.ps1 -Version vX.Y.Z`
+6. [ ] 验证线上：`curl http://115.190.233.2:8080/api/health`
+7. [ ] 推送 tag：`git push origin main --tags`（如有 remote）
+
+### 常用 Git 操作
+```bash
+git status                    # 查看工作区状态
+git diff                      # 查看未暂存变更
+git log --oneline -20         # 最近 20 条提交
+git tag -l                    # 列出所有 tag
+git describe --tags           # 当前最近的 tag
+git tag -a v4.2.0 -m "..."    # 创建带注释的 tag
+```
+
+### 版本历史
+| 版本 | 日期 | 说明 |
+|------|------|------|
+| v4.1.0 | 2026-05-11 | 微信公众号集成 + H5 移动端 |
 
 ---
 
