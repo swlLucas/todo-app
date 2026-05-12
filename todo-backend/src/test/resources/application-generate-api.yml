@@ -1,0 +1,53 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:openapi_gen;MODE=PostgreSQL;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+  sql:
+    init:
+      mode: never
+  data:
+    redis:
+      host: localhost
+      port: 6379
+      timeout: 100ms
+      connect-timeout: 100ms
+      lettuce:
+        pool:
+          max-active: 1
+  rabbitmq:
+    host: localhost
+    port: 5672
+    listener:
+      direct:
+        auto-startup: false
+      simple:
+        auto-startup: false
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration
+      - org.springframework.boot.autoconfigure.amqp.RabbitAutoConfiguration
+
+app:
+  oss:
+    access-key: test
+    secret-key: test
+  jwt:
+    secret: test-jwt-secret-key-must-be-32-chars-long
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+  global-config:
+    db-config:
+      id-type: auto
+      logic-delete-field: deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+
+logging:
+  level:
+    root: WARN
+    org.springdoc: DEBUG
+    com.todo: DEBUG

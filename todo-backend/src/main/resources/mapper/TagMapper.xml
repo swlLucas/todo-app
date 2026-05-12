@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.todo.mapper.TagMapper">
+
+    <!-- 给定 task_id 列表，连 tags 表返回 task_id -> tag 信息 -->
+    <select id="selectTagsForTasks" resultType="com.todo.dto.TagDto$TaskTagRow">
+        SELECT
+            tt.task_id   AS taskId,
+            t.id         AS tagId,
+            t.name       AS tagName,
+            t.color      AS tagColor
+        FROM task_tags tt
+        INNER JOIN tags t ON t.id = tt.tag_id
+        WHERE tt.task_id IN
+        <foreach collection="taskIds" item="id" open="(" close=")" separator=",">
+            #{id}
+        </foreach>
+        ORDER BY t.name ASC
+    </select>
+
+    <select id="selectTagIdsByTask" resultType="java.lang.Long">
+        SELECT tag_id FROM task_tags WHERE task_id = #{taskId}
+    </select>
+
+    <insert id="insertTaskTags">
+        INSERT INTO task_tags (task_id, tag_id) VALUES
+        <foreach collection="tagIds" item="tagId" separator=",">
+            (#{taskId}, #{tagId})
+        </foreach>
+    </insert>
+
+    <delete id="deleteTaskTagsByTask">
+        DELETE FROM task_tags WHERE task_id = #{taskId}
+    </delete>
+
+    <delete id="deleteTaskTagsByTag">
+        DELETE FROM task_tags WHERE tag_id = #{tagId}
+    </delete>
+
+    <delete id="deleteTaskTagPair">
+        DELETE FROM task_tags WHERE task_id = #{taskId} AND tag_id = #{tagId}
+    </delete>
+
+</mapper>

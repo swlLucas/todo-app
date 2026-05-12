@@ -1,0 +1,17 @@
+node_modules
+.vite
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.idea
+.vscode
+src
+public
+*.config.ts
+*.config.js
+package-lock.json
+tsconfig*.json
+.env*
+README.md
+
+# 镜像里只需要 dist/ + nginx 配置（Dockerfile 自己 COPY）

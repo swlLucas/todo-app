@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.todo.mapper.AnimeMapper">
+
+    <!-- 按 status 分组计数 -->
+    <select id="selectStatusCounts" resultType="com.todo.dto.StatsDto$AnimeStatusCount">
+        SELECT
+            COALESCE(status, 'watching') AS status,
+            COUNT(*)                     AS count
+        FROM animes
+        WHERE user_id = #{userId}
+          AND deleted = 0
+        GROUP BY status
+    </select>
+
+    <!-- 累计追番集数 -->
+    <select id="selectTotalEpisodesWatched" resultType="long">
+        SELECT COALESCE(SUM(current_ep), 0)
+        FROM animes
+        WHERE user_id = #{userId}
+          AND deleted = 0
+    </select>
+
+</mapper>

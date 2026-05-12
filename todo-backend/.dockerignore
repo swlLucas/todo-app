@@ -1,0 +1,18 @@
+# 镜像构建只需要 target/todo-backend-*.jar
+src
+.mvn
+mvnw
+mvnw.cmd
+pom.xml
+HELP.md
+.idea
+*.iml
+
+# target 下的非最终产物
+target/classes
+target/test-classes
+target/generated-sources
+target/maven-archiver
+target/maven-status
+target/surefire-reports
+target/*.original

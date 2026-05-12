@@ -1,0 +1,93 @@
+server:
+  port: 8080
+  servlet:
+    context-path: /api
+
+spring:
+  application:
+    name: todo-backend
+
+  datasource:
+    # 默认连远程开发库 todo_db_dev（与生产 todo_db 隔离）
+    url: jdbc:postgresql://${DB_HOST:115.190.233.2}:${DB_PORT:5432}/${DB_NAME:todo_db_dev}
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      max-lifetime: 1800000
+      keepalive-time: 60000
+      minimum-idle: 2
+      maximum-pool-size: 10
+      connection-timeout: 30000
+      idle-timeout: 600000
+
+  rabbitmq:
+    host: ${RABBITMQ_HOST:115.190.233.2}
+    port: ${RABBITMQ_PORT:5672}
+    username: todo
+    password: ${RABBITMQ_PASSWORD}
+    virtual-host: /
+
+  data:
+    redis:
+      host: ${REDIS_HOST:115.190.233.2}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD}
+      database: ${REDIS_DB:1}     # 默认 dev 用 db 1，生产 prod 配置覆盖为 0
+      timeout: 10000ms          # 命令超时改为 10 秒
+      connect-timeout: 10000ms  # 连接超时 10 秒
+      lettuce:
+        shutdown-timeout: 200ms
+        pool:
+          max-active: 8
+          max-idle: 8
+          min-idle: 2           # 保持 2 个最小空闲连接
+          max-wait: 3000ms
+
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 30MB
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true   # 下划线转驼峰
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl  # 开发期打印SQL，生产可注释掉
+  global-config:
+    db-config:
+      id-type: auto                       # 主键自增
+      logic-delete-field: deleted         # 逻辑删除字段名
+      logic-delete-value: 1               # 删除标记值
+      logic-not-delete-value: 0           # 未删除标记值
+  mapper-locations: classpath*:/mapper/**/*.xml
+
+app:
+  oss:
+    endpoint: https://s3.cn-east-1.qiniucs.com
+    access-key: ${OSS_ACCESS_KEY:}        # dev 默认空，本地不上传图片可不设
+    secret-key: ${OSS_SECRET_KEY:}
+    bucket: a2sssss
+    # 七牛云文件公开访问 URL，通常是绑定的自定义域名或 S3 域名
+    base-url: http://te5imn8rw.hd-bkt.clouddn.com
+    region: cn-east-1
+    presign-expire-seconds: 3600   # 预签名 URL 有效期 1 小时
+  jwt:
+    secret: ${JWT_SECRET:dev-jwt-secret-key-must-be-at-least-32-chars-long-for-hs256}
+    access-token-expire-ms: 7200000
+    refresh-token-expire-ms: 604800000
+  cors:
+    allowed-origins: http://localhost:*,http://127.0.0.1:*,http://192.168.1.180:*
+  registration:
+    open: true   # 可被管理员通过 API 在运行时覆盖（存 Redis）
+  wechat:
+    app-id: ${WX_APP_ID:}
+    app-secret: ${WX_APP_SECRET:}
+    # 公众号服务器配置 token（用于消息回调签名验证）
+    mp-token: ${WX_MP_TOKEN:}
+    # 公众号模板消息 ID（任务提醒）
+    mp-reminder-template-id: ${WX_MP_REMINDER_TEMPLATE_ID:}
+
+logging:
+  level:
+    com.todo: DEBUG
+    org.springframework.security: INFO

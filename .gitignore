@@ -1,0 +1,44 @@
+# 环境变量与密钥
+.env
+.env.local
+*.pem
+*.key
+
+# 后端
+todo-backend/target/
+todo-backend/.idea/
+todo-backend/*.iml
+todo-backend/.mvn/
+todo-backend/HELP.md
+
+# 前端
+todo-vue/node_modules/
+todo-vue/dist/
+todo-vue/.vite/
+todo-vue/npm-debug.log*
+todo-vue/yarn-debug.log*
+todo-vue/yarn-error.log*
+
+# H5 移动端
+todo-h5/node_modules/
+todo-h5/dist/
+todo-h5/.vite/
+
+# IDE
+.vscode/
+.idea/
+*.iml
+
+# OS
+.DS_Store
+Thumbs.db
+
+# 日志
+*.log
+logs/
+
+# 打包产物
+*.zip
+*.tar.gz
+*.backup
+toDo_v*.zip

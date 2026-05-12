@@ -1,0 +1,695 @@
+# Todo App v4.1 — CLAUDE.md
+
+## 项目概览
+
+功能完整的 Todo 应用，支持任务管理、番茄钟（冰淇淋）、关联番剧追踪、运动记录（卡路里/时长）、文件上传（OSS）、标签系统、子任务、模板、数据导入导出、管理后台、SSE 实时推送、审计日志、RabbitMQ 异步消息、SSE 通知、密码重置、全文搜索、OpenAPI 文档（SpringDoc + Swagger UI）、前端 TypeScript 类型自动生成、**微信公众号集成**（OAuth 网页授权登录、消息回调、模板消息推送、移动端 WebView 适配）。
+
+## 技术栈
+
+### 后端 (todo-backend)
+| 组件 | 技术 |
+|------|------|
+| 语言 | Java 17 |
+| 框架 | Spring Boot 3.4.4 |
+| ORM | MyBatis-Plus 3.5.7 |
+| API 文档 | SpringDoc OpenAPI 2.8.6 |
+| 数据库 | PostgreSQL 16 |
+| 缓存 | Redis 7 (Lettuce + 连接池) |
+| 消息队列 | RabbitMQ |
+| 认证 | JWT (jjwt 0.12.6) + Spring Security |
+| 文件存储 | S3 协议兼容（七牛云/MinIO/OSS） |
+| 构建 | Maven |
+
+### 前端 (todo-vue)
+| 组件 | 技术 |
+|------|------|
+| 语言 | TypeScript |
+| 框架 | Vue 3 + Composition API |
+| 状态管理 | Pinia |
+| 路由 | Vue Router |
+| UI | Bootstrap 5 + Bootstrap Icons（导航栏已改用内联 SVG 兼容微信 WebView） |
+| API 文档 | Swagger UI (swagger-ui-dist) |
+| API 客户端 | @hey-api/client-fetch + @hey-api/openapi-ts（类型自动生成） |
+| 构建 | Vite |
+| 微信适配 | OAuth 网页授权 + 移动端 375px 响应式 + Object.hasOwn polyfill |
+
+### 部署
+- Docker + docker-compose
+- 时区固定为 `Asia/Shanghai`
+- 服务器地址：**115.190.233.2**
+- 前端访问：http://115.190.233.2:3000
+- API 地址：http://115.190.233.2:8080/api
+- 健康检查：http://115.190.233.2:8080/api/health
+- SSH/管理：通过服务器 IP `115.190.233.2` 连接
+
+---
+
+## 项目结构
+
+```
+todo-v4.1/
+├── CLAUDE.md                          # 本文件
+├── DEV_NOTES.md                       # 开发经验日志
+├── deploy.sh                          # 一键构建+部署脚本
+├── docker-compose.yml                 # 编排 postgres/redis/rabbitmq/backend/frontend
+├── upgrade-roles.sql                  # 数据库迁移脚本
+├── upgrade-v3.8.sql                   # v3.8 全文搜索基础设施迁移（tsvector + pg_trgm）
+├── upgrade-v4.3.sql                   # 公众号支持（user_wechat_bindings.app_type 列）
+│
+├── todo-backend/                      # Spring Boot 后端
+│   ├── Dockerfile                     # 多阶段构建→生产镜像
+│   ├── pom.xml
+│   └── src/main/java/com/todo/
+│       ├── TodoApplication.java       # 入口
+│       ├── config/
+│       │   ├── SecurityConfig.java    # Spring Security + CORS + JWT filter
+│       │   ├── OpenApiConfig.java     # SpringDoc OpenAPI 配置（JWT Bearer 安全方案）
+│       │   ├── RedisConfig.java       # Lettuce 连接池 + Jackson2JsonRedisSerializer
+│       │   ├── OssConfig.java         # S3 客户端（path-style）
+│       │   ├── MybatisPlusConfig.java # 分页插件 + 自动填充
+│       │   ├── RabbitMqConfig.java    # 消息队列定义
+│       │   └── NoCacheFilter.java     # no-cache 响应头（不干扰 CORS OPTIONS）
+│       ├── controller/
+│       │   ├── AuthController.java    # register/login/refresh/logout/me + forgot-password/reset-password + wechat-mp-login
+│       │   ├── TaskController.java    # CRUD + toggle/copy/bulk/stats + /search 全文搜索
+│       │   ├── SubTaskController.java
+│       │   ├── FileController.java    # upload/upload-batch/presign
+│       │   ├── AnimeController.java
+│       │   ├── TagController.java
+│       │   ├── TemplateController.java
+│       │   ├── StatsController.java
+│       │   ├── DataController.java    # 导入导出
+│       │   ├── AdminController.java
+│       │   ├── InviteCodeController.java
+│       │   ├── AuditController.java
+│       │   ├── SseController.java    # SSE 实时推送
+│       │   ├── NotificationController.java
+│       │   ├── WechatCallbackController.java  # 公众号消息回调（签名验证 + 事件处理）
+│       │   └── HealthController.java # /health 健康检查
+│       ├── security/
+│       │   ├── JwtUtil.java           # token 签发/解析（HS256, 32字节密钥要求）
+│       │   ├── JwtAuthFilter.java     # 请求拦截 JWT 校验
+│       │   ├── AuthUser.java          # Spring Security Principal
+│       │   └── SecurityUtils.java     # 获取当前登录用户
+│       ├── entity/                    # 数据库实体 (MyBatis-Plus)
+│       │   ├── Task.java              # 主任务（含 images/links 非持久关联）
+│       │   ├── SubTask.java
+│       │   ├── TaskImage.java / TaskLink.java
+│       │   ├── User.java
+│       │   ├── UserWechatBinding.java       # 微信绑定（openid + app_type）
+│       │   ├── UserWechatSubscription.java  # 模板消息订阅
+│       │   ├── Anime.java
+│       │   ├── Tag.java
+│       │   ├── TaskTemplate.java
+│       │   ├── AuditLog.java
+│       │   ├── InviteCode.java
+│       │   └── Notification.java
+│       ├── dto/                       # 请求/响应 DTO
+│       ├── mapper/                    # MyBatis-Plus Mapper 接口
+│       ├── service/                   # 业务层
+│       ├── exception/                 # 异常体系
+│       │   ├── BusinessException.java # 基础业务异常 (含 code)
+│       │   ├── NotFoundException.java # 404
+│       │   └── UnauthorizedException.java # 401
+│       ├── mq/                        # RabbitMQ 消息定义 + 消费者
+│       └── scheduler/                 # 定时任务
+│
+├── todo-vue/                          # Vue 3 前端
+│   ├── Dockerfile                     # nginx-alpine 生产镜像
+│   ├── nginx/default.conf
+│   └── src/
+│       ├── main.ts                    # 入口：注册 Pinia + Router + Bootstrap
+│       ├── App.vue
+│       ├── router/index.ts            # 路由 + 导航守卫（auth / admin 校验）
+│       ├── api/                       # HTTP 请求层（统一 http.ts 基础模块）
+│       │   ├── http.ts                 # Axios 封装 + 拦截器（JWT 注入/2h 超时检测）
+│       │   ├── notification.ts         # 通知 API（list / unreadCount / markRead / markAllRead）
+│       │   └── generated/              # 自动生成的类型 + SDK（@hey-api/openapi-ts）
+│       ├── stores/                    # Pinia 状态管理
+│       │   ├── notification.ts         # 通知状态（列表/未读数/SSE 实时更新）
+│       ├── components/                # 可复用组件
+│       ├── composables/               # 组合函数
+│       ├── views/                     # 页面视图
+│       │   ├── HomeView.vue            # 任务主页（看板/列表双视图）
+│       │   ├── NotificationView.vue    # 通知中心（类型图标/未读高亮/点击跳转）
+│       │   ├── ApiDocsView.vue         # API 文档（Swagger UI 内嵌 + JWT 自动注入）
+│       ├── types/index.ts             # TypeScript 类型定义
+│       └── styles/global.css          # 全局样式
+```
+
+---
+
+## 关键设计决策
+
+### 1. 异常体系
+- `BusinessException(code, message)` — 所有业务异常的基类，code 为 HTTP 状态码
+- `NotFoundException` → 404, `UnauthorizedException` → 401
+- `GlobalExceptionHandler` 统一捕获，覆盖验证错误、文件大小超限、认证/鉴权、未捕获异常
+- 响应统一格式 `ApiResponse<T>(code, message, data)`
+
+### 2. 认证安全
+- JWT 双 token 模式：access token（短时效） + refresh token（Redis 持久化）
+- HS256 签名，密钥强制 32 字节以上 (`JwtUtil.init()`)
+- 登出时 access token 加入 Redis 黑名单，refresh token 从 Redis 删除
+- 2 小时无操作自动清除本地 token（前端 `getTokens()` 检查 `todo_last_active`）
+
+### 3. 文件系统
+- 上传到 S3 兼容 OSS（七牛云/MinIO/阿里云 OSS），路径按 `uploads/yyyy/MM/dd/uuid.ext` 组织
+- 支持预签名 URL（私有空间读权限）
+- 允许类型：JPEG/PNG/GIF/WebP/BMP，单文件最大 10MB
+
+### 4. 数据同步
+- SSE (`/sse/stream`) 实时推送更新事件：`task:created` / `task:updated` / `task:deleted` / `task:bulk` / `notification`
+- 审计日志通过 RabbitMQ 异步写入（`AuditLogConsumer`）
+- `diffImages` / `diffLinks` 实现图片和链接的增量更新（增/删/排序）
+- 通知事件不包含详情，前端收到后调用 `fetchUnreadCount()` 刷新 Masthead 红点数
+
+### 5. 数据库约定
+- 所有表使用逻辑删除 (`deleted` 字段)，`deletedAt` 记录删除时间
+- 自动填充 `createdAt` / `updatedAt`（通过 `MybatisPlusConfig` 的 `MetaObjectHandler`）
+- Task 关联的 images / links 为非持久字段 (`@TableField(exist = false)`)
+- 迁移脚本见 `upgrade-roles.sql` 和 `upgrade-v3.8.sql`，按需执行
+
+### 6. 密码重置（v3.8）
+- Redis 存储 UUID 重置令牌，15 分钟有效期
+- 不明确告知邮箱是否已注册（防止枚举攻击）
+- 重置成功后自动清除该用户所有 refresh token，强制重新登录
+- 开发环境 API 返回重置链接；生产环境应接入邮件发送（见 `AuthService.forgotPassword`）
+- 前端页面 `/forgot-password` 和 `/reset-password`
+
+### 7. 全文搜索（v3.8）
+- PostgreSQL `tsvector` 倒排索引 + `pg_trgm` 三元组索引双引擎
+- `search_vector` 列由数据库触发器在 `INSERT/UPDATE text` 时自动维护
+- 搜索策略：`tsvector @@ plainto_tsquery('simple', query)` 精准检索 + `ILIKE` + `gin_trgm_ops` 中文模糊匹配
+- 按 `ts_rank` 相关性降序排列，最匹配的结果排最前
+- 独立入口 `GET /tasks/search?q=&page=&size=`，与原有列表搜索共存
+
+### 8. API 文档 & 前端代码生成（v4.1）
+- **SpringDoc OpenAPI 3.1** (`springdoc-openapi-starter-webmvc-ui:2.8.6`)
+  - `OpenApiConfig.java` 配置应用信息、JWT Bearer 安全方案、`/api` 服务器前缀
+  - 生产可访问：`/swagger-ui.html` 标准页面；`/v3/api-docs` JSON 规范
+  - `SecurityConfig` 中放行 `/v3/api-docs/**`、`/swagger-ui/**`、`/swagger-ui.html`
+- **API 文档嵌入应用**
+  - `/docs` 路由 → `ApiDocsView.vue`，使用 `swagger-ui-dist` 的 `SwaggerUIBundle`
+  - 关键：必须用 `domNode: containerRef.value`（模板 ref），不能用 `dom_id` 字符串（会导致 React error #299）
+  - `requestInterceptor` 自动从 localStorage 注入 JWT Bearer token
+  - 隐藏 Swagger 默认顶栏（`.topbar { display: none }`），样式匹配项目主题
+- **TypeScript 类型自动生成** (`@hey-api/openapi-ts v0.97.1` + `@hey-api/client-fetch`)
+  - `src/api/generated/` 目录，包含 4 个文件：
+    - `types.gen.ts` — 所有 DTO 类型定义
+    - `sdk.gen.ts` — 类型安全的 fetch 函数（自动注入 Bearer auth）
+    - `client.gen.ts` — 客户端配置
+    - `index.ts` — 统一 re-export
+  - 生成命令：`npm run gen-api`（见 package.json scripts）
+- **Gen-api 再生流程**（后端 API 变更后）
+  1. 运行后端测试 `OpenApiGenerator`：用 H2 内存数据库启动 Spring 上下文 → 调用 `/v3/api-docs` → 写入 `../todo-vue/src/api/openapi.json`
+  2. 执行 `npm run gen-api`：读 `openapi.json` → 生成 `src/api/generated/` 下所有文件
+  3. 检查生成的 `index.ts` 和 `types.gen.ts` 无 TypeScript 编译错误
+- **`@Hidden` 注解**：标记在返回 `Map` 类型的 Controller 方法上，避免 SpringDoc <2.8.6 的 `GenericResponseService.getGenericMapResponse` NPE（当前 2.8.6 已修复，但注解保留作为 DTO 改造标记）
+
+### 9. 通知系统（v4.1）
+- **架构**：`NotificationController` (后端 REST) → `notificationApi` (前端 API 层) → `useNotificationStore` (Pinia) → Masthead 红点徽标 + NotificationView 详情页
+- **前端文件**
+  - `api/notification.ts` — 4 个接口：`list()`、`unreadCount()`、`markRead(id)`、`markAllRead()`
+  - `stores/notification.ts` — `items`/`unread`/`loading` 状态 + `prepend()` 方法供 SSE 实时插入
+  - `views/NotificationView.vue` — 通知列表页，按类型显示彩色图标背景、未读高亮、相对时间戳、点击跳转关联任务
+- **SSE 实时联动**
+  - `composables/useSync.ts` 监听 `notification` 事件，回调中调用 `notificationStore.fetchUnreadCount()` 刷新红点数
+  - SSE 连接地址：`/api/sse/stream?token=<accessToken>`（EventSource 不支持自定义 Header）
+- **Masthead 红点**
+  - `Masthead.vue` 挂载时调用 `notifStore.fetchUnreadCount()`
+  - 红点 CSS：`notif-badge`，绝对定位在铃铛按钮右上角，红色背景 (`var(--red)`)，最小 16px，超过 99 显示 "99+"
+  - 铃铛按钮为 `<RouterLink to="/notifications">`，直接导航到通知页
+- **通知类型图标配色**
+  - `TASK_REMINDER` → 蓝色，`TASK_COMPLETED` → 绿色，`SYSTEM` → 紫色，`BULK_ACTION` → 橙色，默认灰色
+  - 使用 Bootstrap Icons：`bi-alarm`/`bi-check-circle`/`bi-info-circle`/`bi-list-task`/`bi-bell`
+
+### 10. 微信公众号集成（v4.1）
+
+**架构概览：** 公众号 = 现有 todo-vue（OAuth 适配 + 移动端优化）
+
+#### OAuth 网页授权登录
+- **流程：** 检测微信浏览器 UA → 显示「微信一键登录」按钮 → 跳转 `sns/oauth2/authorize` → 回调带 `code` → 调用 `POST /auth/wechat-mp-login` → 后端 `mpCode2Token` 换 openid → 签发 JWT
+- **后端端点：** `AuthController.wechatMpLogin()` → `AuthService.loginByWechatMp()` → `WechatApiService.mpCode2Token()`
+- **核心方法：** `loginByWechatOpenid(openid, appType, nickname, avatarUrl, unionid)` — 被小程序和公众号共用
+- **用户绑定表：** `user_wechat_bindings` 增加 `app_type` 字段（`miniprogram` / `mp`），同用户可绑定两个平台
+- **Dual login：** 登录页同时支持微信 OAuth 和用户名密码
+
+#### 消息回调
+- **端点：** `GET/POST /wechat/callback`（SecurityConfig 放行）
+- **验证：** `WechatCallbackService.checkSignature()` — SHA1 签名验证
+- **事件处理：** 关注自动回复、文本关键词（任务/统计/帮助）
+
+#### 模板消息推送
+- **触发：** `ReminderConsumer` → 查询 `user_wechat_bindings` (appType=mp) + `user_wechat_subscriptions` → `WechatApiService.sendTemplateMessage()`
+
+#### 移动端适配（375px）
+- **Masthead：** Bootstrap Icons 替换为内联 SVG，640px 以下横向滚动
+- **TaskItem：** 640px 以下文字与元数据垂直堆叠
+- **快捷入口：** 手机端底部模板/标签/备份/番剧/统计按钮
+- **polyfill：** `main.ts` 添加 `Object.hasOwn` polyfill
+- **日历修复：** `CalendarView` 月末日期改用 `new Date().getDate()` 计算
+
+#### 环境变量
+```bash
+WX_APP_ID=wx***
+WX_APP_SECRET=***
+WX_MP_TOKEN=回调验证Token
+WX_MP_REMINDER_TEMPLATE_ID=模板消息ID
+```
+
+#### 微信开发者工具测试
+1. 「公众号网页项目」，URL: `http://localhost:5173/login`
+2. 绿色微信按钮 + 账号密码 Tab 同时可见
+3. OAuth 全流程需要 ngrok + 测试号
+
+---
+
+## 代码规范检查清单（Karpathy Guidelines）
+
+### 1. 先思考再编码
+- 在关键判断点加注释说明"为什么"（例如 NoCacheFilter 跳过 OPTIONS 的原因）
+- 避免隐含假设 — 如果 API 行为有歧义，优先询问而不是猜测
+- 修改前确认代码变更的完整影响范围
+
+### 2. 简洁至上
+- 不要引入未请求的特性或抽象
+- 工具类用 `private` 构造器防止实例化（如 `SecurityUtils`）
+- 能用 Stream 的地方用 Stream，但避免过度链式操作
+- 单文件不超过 ~500 行（TaskService 约 520 行，可考虑后续拆分）
+
+### 3. 精准改动
+- 只修改与需求直接相关的代码行
+- 不做"顺带"的代码美化或结构重构
+- 匹配项目既有风格（Lombok 模式、异常处理、API 返回格式等）
+
+### 4. 目标驱动
+- **所有业务逻辑必须有测试覆盖**（当前仅 auth 有，task/file 等模块需要补充）
+- bug 修复：先写复现测试 → 修复 → 验证
+- 重构：确保测试通过 → 重构 → 测试仍然通过
+
+---
+
+## 测试
+
+> **测试方式**：本地测试由开发者手动运行环境并测试，测试结果发送给 Claude，由 Claude 分析问题并提供修复方案。
+
+### 当前覆盖
+| 模块 | 类型 | 用例数 |
+|------|------|--------|
+| AuthController | `@WebMvcTest` + MockMvc | 11 |
+| AuthService | Mockito | 12 |
+| AdminController | `@WebMvcTest` | 6 |
+| AdminService | Mockito | 7 |
+| TaskController | `@WebMvcTest` | 25 |
+| TaskService | Mockito + MyBatis-Plus init | 45 |
+| FileStorageService | Mockito | 16 |
+| FileController | `@WebMvcTest` | 7 |
+| SecurityUtils | Mockito | 5 |
+| OpenApiGenerator | `@SpringBootTest` + H2 | 1 (生成 openapi.json) |
+| **合计** | | **135** |
+
+### 尚未覆盖的模块
+Stats、Anime、Tag、Template、Data、SubTask、Notification、Sse 模块暂无测试，待后续补充。
+
+### 测试规范
+- 单元测试用 Mockito（`@ExtendWith(MockitoExtension.class)`）
+- Controller 层用 `@WebMvcTest` + `@MockitoBean`
+- 使用 `assertj` 断言（已有 `assertThat` 风格）
+- 命名：`methodName_scenario_expectedResult`（如 `register_duplicateUsername_throws`）
+- Service 使用 MyBatis-Plus Lambda 查询的测试需要在 `@BeforeAll` 初始化 `TableInfoHelper`
+
+---
+
+## 开发环境
+
+### 后端
+```bash
+cd todo-backend
+mvn clean compile
+# 运行测试
+mvn test
+# 打包（跳过测试用于构建）
+mvn clean package -DskipTests
+```
+
+### 前端
+```bash
+cd todo-vue
+npm install
+npm run dev    # 开发服务器 (Vite)
+npm run build  # 生产构建
+```
+
+### 前端 API 类型生成（后端 API 变更后）
+```bash
+# 1. 运行后端测试生成 openapi.json
+cd todo-backend
+mvn test -Dtest=OpenApiGenerator -Dspring.profiles.active=generate-api
+
+# 2. 回到前端目录，重新生成 TypeScript 类型
+cd ../todo-vue
+npm run gen-api
+
+# 3. 验证生成的类型无编译错误
+npx vue-tsc --noEmit
+```
+
+### 部署流程
+```bash
+# 1. 确保构建产物存在
+cd todo-backend && mvn clean package -DskipTests
+cd todo-vue && npm run build
+
+# 2. 在项目根目录执行部署脚本
+bash deploy.sh
+
+# 访问 http://115.190.233.2:3000
+```
+
+### 完整发布流程（含传包）
+```bash
+# 1. 本地打包（排除 node_modules / src 等不必要目录）
+tar czf /tmp/todo.tar.gz \
+  --exclude='node_modules' \
+  --exclude='src' \
+  --exclude='.git' \
+  todo-v4.1
+
+# 2. 上传到服务器临时目录
+scp /tmp/todo.tar.gz root@115.190.233.2:/tmp/todo.tar.gz
+
+# 3. 服务器上解压覆盖
+tar xzf /tmp/todo.tar.gz --strip-components=1 -C /usr/todo/
+
+# 4. 执行部署脚本（服务器上构建镜像 + 启动容器）
+cd /usr/todo && bash deploy.sh
+```
+
+### 环境变量（通过 `.env` 文件提供）
+```
+DB_HOST=115.190.233.2        # 数据库服务器
+DB_PORT=5432
+DB_NAME=todo_db_dev           # 开发库；生产库为 todo_db
+DB_USERNAME=postgres
+DB_PASSWORD=xxx
+REDIS_HOST=115.190.233.2
+REDIS_PORT=6379
+REDIS_PASSWORD=xxx
+JWT_SECRET=xxx（至少32字节）
+OSS_ACCESS_KEY=xxx
+OSS_SECRET_KEY=xxx
+RABBITMQ_HOST=115.190.233.2
+RABBITMQ_PASSWORD=xxx
+
+# ===== 微信 =====
+WX_APP_ID=xxx
+WX_APP_SECRET=xxx
+WX_MP_TOKEN=xxx（公众号回调Token，自定义随机字符串）
+WX_MP_REMINDER_TEMPLATE_ID=xxx（模板消息ID，申请后填写）
+```
+
+**密码含特殊字符**：在连接串中需 URL 编码（如 `?` → `%3F`，`*` → `%2A`）。
+
+### Docker 容器名称
+| 容器 | 名称 |
+|------|------|
+| PostgreSQL | `todo-postgres` |
+| Redis | `todo-redis` |
+| RabbitMQ | `todo-rabbitmq` |
+| 后端 | `todo-backend` |
+| 前端 | `todo-frontend` |
+
+---
+
+## 数据库备份规范
+
+### 备份服务器数据库
+
+```bash
+# 1. SSH 到服务器
+ssh root@115.190.233.2
+
+# 2. 在 Docker 容器内执行 pg_dump
+docker exec todo-postgres pg_dump -U postgres -d todo_db -F c -f /tmp/todo_db.backup
+
+# 3. 从容器复制到宿主机
+docker cp todo-postgres:/tmp/todo_db.backup /tmp/todo_db.backup
+
+# 4. 从服务器下载到本地
+scp root@115.190.233.2:/tmp/todo_db.backup /本地/路径/todo_db.backup
+```
+
+### 恢复到本地数据库
+
+```bash
+# 前提：本地 PostgreSQL 运行中（安装见下方）
+export PATH="/c/Program Files/PostgreSQL/16/bin:$PATH"
+
+# 创建数据库（首次）
+createdb -U postgres todo_db_dev
+
+# 恢复备份（-c 表示先清理已有对象，可忽略空库的 drop 报错）
+pg_restore -U postgres -d todo_db_dev -c todo_db.backup
+
+# 验证数据
+psql -U postgres -d todo_db_dev -c "\dt"
+psql -U postgres -d todo_db_dev -c "SELECT 'users:' AS tbl, count(*) FROM users"
+```
+
+### 首次安装 PostgreSQL（Windows）
+
+```bash
+# 通过 winget 安装
+winget install "PostgreSQL 16"
+
+# 默认安装在 C:\Program Files\PostgreSQL\16\bin\
+```
+
+### 开发环境密码
+
+本地 PostgreSQL 密码与服务器保持一致（见 `.env` 中 `DB_PASSWORD`），认证方式为 `scram-sha-256`。如需临时改为 `trust`（免密）：
+
+1. 编辑 `C:\Program Files\PostgreSQL\16\data\pg_hba.conf`，将 `scram-sha-256` 替换为 `trust`
+2. 以管理员身份重启服务：
+   ```bash
+   net stop postgresql-x64-16 && net start postgresql-x64-16
+   ```
+
+---
+
+## 后端规范
+
+### MyBatis-Plus + PostgreSQL
+
+**BOOLEAN 列映射**
+- PostgreSQL `BOOLEAN` 列对应 Java `Boolean` 字段
+- XML 中比较写法：`AND t.done = true`（不能写 `= 1`）
+- 过滤参数：`AND t.done = (#{done}::int = 1)`（前端传 "0"/"1" 字符串时）
+
+**generate_series 返回类型**
+- `generate_series(date, date, interval)` 返回 `TIMESTAMPTZ`，不是 `DATE`
+- JOIN 和 SELECT 都必须加 `::date` 强制转换：
+```sql
+SELECT gs.d::date AS date ...
+FROM generate_series(#{since}::date, CURRENT_DATE, '1 day'::interval) AS gs(d)
+LEFT JOIN tasks t ON t.task_date = gs.d::date
+```
+
+**@TableField 列名映射**
+- MyBatis-Plus 默认驼峰转下划线：`entityType` → `entity_type`
+- 若实体字段名与 DB 列名不对应，必须显式声明：
+```java
+@TableField("target_type")
+private String targetType;
+```
+
+**逻辑删除字段**
+- `deleted` 保持 `Integer` 类型 + `@TableLogic`，不要改成 `Boolean`
+- MyBatis-Plus 逻辑删除依赖 `0`/`1` 整数值
+
+### RabbitMQ
+- 消息体使用 `Jackson2JsonMessageConverter` 序列化，消息体为 JSON
+- Consumer 方法参数直接写具体 DTO 类型，Spring AMQP 自动反序列化
+- 队列：`todo.audit.log`（审计日志）、`todo.reminder`（任务提醒）
+- Exchange：`todo.topic`（TopicExchange，持久化）
+
+### 审计日志调用
+- `TaskService` 内使用：`auditService.log(userId, username, action, targetType, targetId, detail, ip)`
+- 审计日志通过 RabbitMQ 异步写入，由 `AuditLogConsumer` 落库
+
+---
+
+## 前端规范
+
+### Bootstrap Modal 控制方式
+```typescript
+// ✅ 正确：ES 模块方式导入
+import { Modal } from 'bootstrap'
+const el = document.getElementById('myModal')
+Modal.getOrCreateInstance(el).show()
+Modal.getInstance(el)?.hide()
+
+// ❌ 错误：window.bootstrap 在 ES 模块环境下为 undefined
+window.bootstrap?.Modal?.getOrCreateInstance(el)
+```
+
+### SSE 连接
+- `EventSource` 不支持自定义 Header，token 通过 query param 传递
+- 连接地址：`/api/sse/stream?token=<accessToken>`
+- 任务事件 `task:created/updated/deleted/bulk` 直接刷新任务列表
+- 通知事件 `notification` 仅触发未读数刷新（事件不含详情，避免数据泄露）
+
+### 通知红点（Masthead Badge）
+```css
+/* 绝对定位在按钮右上角，红底白字，超过 99 显示 "99+" */
+.notif-badge {
+  position: absolute;
+  top: 1px; right: 2px;
+  min-width: 16px; height: 16px;
+  padding: 0 4px;
+  border-radius: 99px;
+  background: var(--red, #dc3545);
+  color: #fff;
+  font-size: 10px; font-weight: 600;
+  line-height: 16px; text-align: center;
+  font-family: var(--font-mono);
+}
+```
+
+### Swagger UI 嵌入
+- 使用 `swagger-ui-dist` 的 `SwaggerUIBundle`（非 React 组件方式）
+- **关键**：必须传 `domNode: containerRef.value`（Vue 模板 ref 元素），不能传 `dom_id` 字符串（Swagger UI 会在该 DOM 上渲染 React，不存在的选择器导致 error #299）
+- `requestInterceptor` 回调中从 `localStorage` 读取 JWT access token 并注入 `Authorization` header
+- 组件卸载时将实例置 null（`onUnmounted(() => { instance = null })`）
+
+---
+
+## 数据库规范
+
+### 新增表时的完整流程
+1. 在 `schema.sql` 添加 `CREATE TABLE IF NOT EXISTS` DDL
+2. 在**生产数据库**手动执行同样的 SQL（schema.sql 仅用于初始化新库）
+3. 在**开发数据库**同样手动执行
+
+### 修改已有列类型（PostgreSQL ALTER）
+```sql
+-- SMALLINT → BOOLEAN 的正确步骤（直接 ALTER 会报类型转换错误）
+ALTER TABLE t ALTER COLUMN c DROP DEFAULT;
+ALTER TABLE t ALTER COLUMN c TYPE BOOLEAN USING (c = 1);
+ALTER TABLE t ALTER COLUMN c SET DEFAULT false;
+```
+
+---
+
+## 中间件配置
+
+### Redis
+- 注册开关存在 Redis key `registration:open`，值为 `"true"`/`"false"`
+- 若 Redis 有脏数据导致行为异常，直接 `DEL registration:open` 恢复 `application.yml` 默认值
+- 开发库用 `database: 1`，生产库用 `database: 0`，避免互相污染
+
+### PostgreSQL
+- 开发库：`todo_db_dev`，生产库：`todo_db`
+- Docker volume 挂载到宿主机 `/data/postgres`，重建容器数据不丢失
+
+### RabbitMQ
+- 管理界面：`http://115.190.233.2:15672`，账号 `todo`
+- 队列：`todo.audit.log`（审计日志）、`todo.reminder`（任务提醒）
+- Exchange：`todo.topic`（TopicExchange，持久化）
+
+---
+
+## QMD — Quick Markdown Search
+
+项目使用 QMD（Quick Markdown Search）作为本地 Markdown 知识库搜索引擎，可对 `*.md` 文件进行关键词（BM25）和语义向量搜索。
+
+### 安装
+```bash
+npm install -g @tobilu/qmd
+```
+
+### 搜索集合
+
+| 集合名 | 路径 | 说明 |
+|--------|------|------|
+| `project` | `D:\ClaudeCodeProject` | 项目文档根目录 |
+| `memory` | `~/.claude/projects/D--ClaudeCodeProject-toDo-v4-1/memory` | Claude 记忆文件 |
+
+### CLI 用法
+
+```bash
+# 关键词搜索（BM25，快速精确匹配）
+qmd search "关键词" --collection project
+
+# 语义搜索（自然语言问句）
+qmd vsearch "搜索描述" --collection project
+
+# 混合搜索 + 重排序（最佳质量，需本地 LLM）
+qmd query "混合查询语句"
+
+# 结构化多引擎查询
+qmd query $'lex: 关键词\nvec: 自然语言问题'
+```
+
+### 索引管理
+
+```bash
+# 添加集合（首次使用）
+qmd collection add D:/ClaudeCodeProject --name project --mask "**/*.md"
+
+# 查看状态
+qmd status
+
+# 更新索引
+qmd embed
+```
+
+### MCP 查询工具（JSON）
+
+```json
+{
+  "searches": [
+    { "type": "lex", "query": "任务创建流程" },
+    { "type": "vec", "query": "如何处理用户注册的逻辑" }
+  ],
+  "collections": ["project"],
+  "limit": 10
+}
+```
+
+### 查询技巧
+
+| 场景 | 推荐方式 | 说明 |
+|------|----------|------|
+| 知道具体术语 | `lex` (关键字) | 适合搜索函数名、类名、代码片段 |
+| 不知道术语 | `vec` (语义) | 用自然语言描述你想找的内容 |
+| 需要最佳召回 | `lex` + `vec` | 两路并行后融合排序 |
+| 歧义查询 | 加 `intent` | 如搜索 "performance" 时指定上下文 |
+
+**Lex 语法**：`"精确短语"`（引号）、`-排除词`（减号前缀）、`术语`（前缀匹配）
+
+---
+
+## 常见查询入口
+
+### 路由权限控制
+- `SecurityConfig.java` — 按 HTTP method + URL 模式配置
+- admin 接口统一前缀 `/admin/**`
+- 访客角色（guest）只读，USER/ADMIN 可写
+- 前端路由守卫在 `router/index.ts`
+
+### 新增一个 API
+1. 创建 DTO（`dto/` 包中已有的 DTO 类或内部 record）
+2. Service 层实现业务逻辑，事务用 `@Transactional`
+3. Controller 层接收请求，返回 `ApiResponse`
+4. 在 `SecurityConfig.java` 中确认是否需要放开权限
+5. 若返回类型为 `Map` 且暂不计划改为 DTO，加 `@Hidden` 注解避免 SpringDoc 潜在问题
+6. **重新生成前端类型**：运行 `OpenApiGenerator` 测试 → `npm run gen-api`
+7. **编写单元测试 + 集成测试**
+
+### 新增一个数据库实体
+1. 创建实体类（`entity/`），使用 MyBatis-Plus 注解
+2. 创建 Mapper 接口（`mapper/`），继承 `BaseMapper`
+3. 在 `schema.sql` 中添加 DDL
+4. 确认 `MybatisPlusConfig` 的分页/自动填充/逻辑删除配置覆盖新实体

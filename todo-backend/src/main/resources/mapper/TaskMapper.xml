@@ -1,0 +1,316 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.todo.mapper.TaskMapper">
+
+    <resultMap id="TaskWithAttachments" type="com.todo.entity.Task">
+        <id     property="id"        column="t_id"/>
+        <result property="userId"    column="user_id"/>
+        <result property="text"      column="text"/>
+        <result property="done"      column="done"/>
+        <result property="taskDate"  column="task_date"/>
+        <result property="animeId"   column="anime_id"/>
+        <result property="iceCream"  column="ice_cream"/>
+        <result property="isSports"  column="is_sports"/>
+        <result property="calories"  column="calories"/>
+        <result property="duration"  column="duration"/>
+        <result property="deleted"   column="deleted"/>
+        <result property="deletedAt" column="deleted_at"/>
+        <result property="createdAt" column="created_at"/>
+        <result property="updatedAt" column="updated_at"/>
+        <!-- 全文搜索相关性评分（v3.8），仅 selectByFullText 填充 -->
+        <result property="rank" column="rank"/>
+        <collection property="images" ofType="com.todo.entity.TaskImage">
+            <id     property="id"        column="img_id"/>
+            <result property="taskId"    column="img_task_id"/>
+            <result property="url"       column="img_url"/>
+            <result property="filename"  column="img_filename"/>
+            <result property="size"      column="img_size"/>
+            <result property="sortOrder" column="img_sort"/>
+        </collection>
+        <collection property="links" ofType="com.todo.entity.TaskLink">
+            <id     property="id"        column="lnk_id"/>
+            <result property="taskId"    column="lnk_task_id"/>
+            <result property="url"       column="lnk_url"/>
+            <result property="title"     column="lnk_title"/>
+            <result property="sortOrder" column="lnk_sort"/>
+        </collection>
+    </resultMap>
+
+    <select id="selectPageWithAttachments" resultMap="TaskWithAttachments">
+        SELECT
+            t.id          AS t_id,
+            t.user_id, t.text, t.done, t.task_date, t.anime_id,
+            t.ice_cream, t.is_sports, t.calories, t.duration,
+            t.deleted, t.deleted_at, t.created_at, t.updated_at,
+            i.id          AS img_id,
+            i.task_id     AS img_task_id,
+            i.url         AS img_url,
+            i.filename    AS img_filename,
+            i.size        AS img_size,
+            i.sort_order  AS img_sort,
+            l.id          AS lnk_id,
+            l.task_id     AS lnk_task_id,
+            l.url         AS lnk_url,
+            l.title       AS lnk_title,
+            l.sort_order  AS lnk_sort
+        FROM tasks t
+        LEFT JOIN task_images i ON i.task_id = t.id
+        LEFT JOIN task_links  l ON l.task_id = t.id
+        <if test="tagId != null">
+            INNER JOIN task_tags tt ON tt.task_id = t.id AND tt.tag_id = #{tagId}
+        </if>
+        WHERE t.user_id = #{userId}
+          AND t.deleted = 0
+          <if test="done != null">AND t.done = (#{done}::int = 1)</if>
+          <if test="startDate != null">AND t.task_date &gt;= #{startDate}</if>
+          <if test="endDate != null">AND t.task_date &lt;= #{endDate}</if>
+          <if test="keyword != null and keyword != ''">
+              AND t.text ILIKE '%' || #{keyword} || '%'
+          </if>
+        ORDER BY t.task_date DESC, t.created_at DESC
+    </select>
+
+    <select id="selectByIdWithAttachments" resultMap="TaskWithAttachments">
+        SELECT
+            t.id          AS t_id,
+            t.user_id, t.text, t.done, t.task_date, t.anime_id,
+            t.ice_cream, t.is_sports, t.calories, t.duration,
+            t.deleted, t.deleted_at, t.created_at, t.updated_at,
+            i.id          AS img_id,
+            i.task_id     AS img_task_id,
+            i.url         AS img_url,
+            i.filename    AS img_filename,
+            i.size        AS img_size,
+            i.sort_order  AS img_sort,
+            l.id          AS lnk_id,
+            l.task_id     AS lnk_task_id,
+            l.url         AS lnk_url,
+            l.title       AS lnk_title,
+            l.sort_order  AS lnk_sort
+        FROM tasks t
+        LEFT JOIN task_images i ON i.task_id = t.id
+        LEFT JOIN task_links  l ON l.task_id = t.id
+        WHERE t.id = #{id}
+          AND t.user_id = #{userId}
+          AND t.deleted = 0
+    </select>
+
+    <!-- 忽略逻辑删除，按 ID 查询（用于 restore 撤销删除） -->
+    <select id="selectByIdIgnoreLogic" resultType="com.todo.entity.Task">
+        SELECT * FROM tasks WHERE id = #{id}
+    </select>
+
+    <select id="selectDistinctDates" resultType="java.time.LocalDate">
+        SELECT DISTINCT task_date
+        FROM tasks
+        WHERE user_id = #{userId}
+          AND deleted = 0
+          AND task_date IS NOT NULL
+        ORDER BY task_date DESC
+    </select>
+
+    <!-- 聚合统计：指定日期已完成任务的冰淇淋 / 卡路里 / 耗时 -->
+    <select id="selectDayStats" resultType="com.todo.dto.TaskDto$DayStats">
+        SELECT
+            #{date}::date                   AS date,
+            COALESCE(SUM(ice_cream), 0)     AS totalIceCream,
+            COALESCE(SUM(CASE WHEN is_sports THEN calories ELSE 0 END), 0) AS totalCalories,
+            COALESCE(SUM(duration), 0)      AS totalDuration,
+            COUNT(*)                        AS completedCount
+        FROM tasks
+        WHERE user_id = #{userId}
+          AND done    = true
+          AND deleted = 0
+          AND task_date = #{date}
+    </select>
+
+    <!-- 聚合统计：所有已完成 Sports 任务的总消耗 -->
+    <select id="selectTotalSportsStats" resultType="com.todo.dto.TaskDto$DayStats">
+        SELECT
+            NULL                            AS date,
+            COALESCE(SUM(ice_cream), 0)     AS totalIceCream,
+            COALESCE(SUM(calories), 0)      AS totalCalories,
+            COALESCE(SUM(duration), 0)      AS totalDuration,
+            COUNT(*)                        AS completedCount
+        FROM tasks
+        WHERE user_id  = #{userId}
+          AND is_sports = true
+          AND done      = true
+          AND deleted   = 0
+    </select>
+
+    <!-- ── 统计看板用 ──────────────────────────────────────────────────────── -->
+
+    <!--
+        按天聚合 total / done 计数。
+        使用 generate_series 生成连续日期，LEFT JOIN 任务数据，
+        确保没有任务的日期也返回 0 值，前端无需补零。
+    -->
+    <select id="selectDailyTaskCounts" resultType="com.todo.dto.StatsDto$DailyTaskCount">
+        SELECT
+            gs.d::date                                                              AS date,
+            COUNT(t.id)                                                             AS total,
+            COALESCE(SUM(CASE WHEN t.done THEN 1 ELSE 0 END), 0)                  AS done
+        FROM generate_series(#{since}::date, CURRENT_DATE, '1 day'::interval) AS gs(d)
+        LEFT JOIN tasks t ON t.task_date = gs.d::date
+            AND t.user_id = #{userId}
+            AND t.deleted = 0
+        GROUP BY gs.d
+        ORDER BY gs.d ASC
+    </select>
+
+    <!--
+        按天聚合运动 minutes / calories（仅 done=1 且 is_sports=1）。
+        使用 generate_series 填充无运动数据的日期，返回完整连续日期序列。
+    -->
+    <select id="selectDailySports" resultType="com.todo.dto.StatsDto$DailySports">
+        SELECT
+            gs.d::date                          AS date,
+            COALESCE(SUM(t.duration), 0)        AS minutes,
+            COALESCE(SUM(t.calories), 0)        AS calories
+        FROM generate_series(#{since}::date, CURRENT_DATE, '1 day'::interval) AS gs(d)
+        LEFT JOIN tasks t ON t.task_date = gs.d::date
+            AND t.user_id   = #{userId}
+            AND t.deleted   = 0
+            AND t.done      = true
+            AND t.is_sports = true
+        GROUP BY gs.d
+        ORDER BY gs.d ASC
+    </select>
+
+    <!-- 范围内任务总数 / 已完成数 -->
+    <select id="selectCompletionSummary" resultType="com.todo.dto.StatsDto$CompletionSummary">
+        SELECT
+            COUNT(*)                                                              AS total,
+            COALESCE(SUM(CASE WHEN done THEN 1 ELSE 0 END), 0)                  AS done
+        FROM tasks
+        WHERE user_id = #{userId}
+          AND deleted = 0
+          <if test="since != null">AND task_date &gt;= #{since}</if>
+    </select>
+
+    <!-- 范围内运动汇总（不带 daily 列表） -->
+    <select id="selectSportsSummary" resultType="com.todo.dto.StatsDto$Sports">
+        SELECT
+            COALESCE(SUM(duration), 0)          AS totalMinutes,
+            COALESCE(SUM(calories), 0)          AS totalCalories,
+            COUNT(DISTINCT task_date)           AS activeDays
+        FROM tasks
+        WHERE user_id   = #{userId}
+          AND deleted   = 0
+          AND done      = true
+          AND is_sports = true
+          AND task_date IS NOT NULL
+          <if test="since != null">AND task_date &gt;= #{since}</if>
+    </select>
+
+    <!--
+        PostgreSQL 窗口函数计算 Streak（间隙与岛屿算法）：
+        1. 取出所有有 done 任务的不重复日期
+        2. 用 ROW_NUMBER - date 差值分组，相邻日期落入同一组
+        3. 聚合每组长度和最后一天
+        4. currentStreak：结束日 >= 昨天的最近那组（兼容今天还没打卡的情况）
+        5. longestStreak：所有组中最长的
+    -->
+    <select id="selectStreaks" resultType="com.todo.dto.StatsDto$StreakResult">
+        WITH done_dates AS (
+            SELECT DISTINCT task_date AS d
+            FROM tasks
+            WHERE user_id = #{userId}
+              AND deleted = 0
+              AND done    = true
+              AND task_date IS NOT NULL
+        ),
+        numbered AS (
+            SELECT d,
+                   d - (ROW_NUMBER() OVER (ORDER BY d) || ' days')::interval AS grp
+            FROM done_dates
+        ),
+        streak_groups AS (
+            SELECT
+                COUNT(*)::int AS len,
+                MAX(d)        AS last_day
+            FROM numbered
+            GROUP BY grp
+        )
+        SELECT
+            COALESCE(
+                (SELECT len FROM streak_groups
+                 WHERE last_day >= CURRENT_DATE - INTERVAL '1 day'
+                 ORDER BY last_day DESC
+                 LIMIT 1),
+                0
+            )               AS currentStreak,
+            COALESCE(MAX(len), 0) AS longestStreak
+        FROM streak_groups
+    </select>
+
+    <!-- 恢复软删任务（供 undo delete 使用） -->
+    <update id="restoreById">
+        UPDATE tasks
+        SET deleted = 0,
+            deleted_at = NULL
+        WHERE id = #{id}
+          AND user_id = #{userId}
+    </update>
+
+    <!-- ══════════════════════════════════════════════════════════════
+         全文搜索（v3.8）— 混合 tsvector 全文检索 + ILIKE 模糊匹配
+         ══════════════════════════════════════════════════════════════ -->
+
+    <!-- 全文搜索 — 带附件，按 ts_rank 相关性排序 -->
+    <select id="selectByFullText" resultMap="TaskWithAttachments">
+        SELECT
+            t.id          AS t_id,
+            t.user_id, t.text, t.done, t.task_date, t.anime_id,
+            t.ice_cream, t.is_sports, t.calories, t.duration,
+            t.deleted, t.deleted_at, t.created_at, t.updated_at,
+            i.id          AS img_id,
+            i.task_id     AS img_task_id,
+            i.url         AS img_url,
+            i.filename    AS img_filename,
+            i.size        AS img_size,
+            i.sort_order  AS img_sort,
+            l.id          AS lnk_id,
+            l.task_id     AS lnk_task_id,
+            l.url         AS lnk_url,
+            l.title       AS lnk_title,
+            l.sort_order  AS lnk_sort,
+            -- 相关性评分（供前端排序 / 展示匹配程度）
+            ts_rank(t.search_vector, plainto_tsquery('simple', #{query})) AS rank
+        FROM tasks t
+        LEFT JOIN task_images i ON i.task_id = t.id
+        LEFT JOIN task_links  l ON l.task_id = t.id
+        WHERE t.user_id = #{userId}
+          AND t.deleted = 0
+          AND (
+              t.search_vector @@ plainto_tsquery('simple', #{query})
+              OR t.text ILIKE '%' || #{query} || '%'
+          )
+        ORDER BY rank DESC, t.task_date DESC, t.created_at DESC
+    </select>
+
+    <!-- 全文搜索 — 仅计数（用于分页） -->
+    <select id="countByFullText" resultType="long">
+        SELECT COUNT(DISTINCT t.id)
+        FROM tasks t
+        WHERE t.user_id = #{userId}
+          AND t.deleted = 0
+          AND (
+              t.search_vector @@ plainto_tsquery('simple', #{query})
+              OR t.text ILIKE '%' || #{query} || '%'
+          )
+    </select>
+
+    <!-- 今日有未完成任务的用户列表（供提醒调度器使用） -->
+    <select id="selectUsersWithUndoneTasksToday" resultType="map">
+        SELECT user_id AS userId, COUNT(*) AS undoneCount
+        FROM tasks
+        WHERE task_date = CURRENT_DATE
+          AND done      = false
+          AND deleted   = 0
+        GROUP BY user_id
+    </select>
+
+</mapper>
