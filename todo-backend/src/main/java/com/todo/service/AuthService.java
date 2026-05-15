@@ -54,6 +54,9 @@ public class AuthService {
     @Value("${app.registration.invite-required:false}")
     private boolean inviteRequiredDefault;
 
+    @Value("${app.frontend-base-url:http://localhost:5173}")
+    private String frontendBaseUrl;
+
     /** 注册是否开放（优先读 Redis，不存在则用配置默认值） */
     public boolean isRegistrationOpen() {
         String v = redis.opsForValue().get(REG_OPEN_REDIS_KEY);
@@ -182,7 +185,7 @@ public class AuthService {
                 RESET_TOKEN_TTL_MINUTES, TimeUnit.MINUTES);
 
         // 构建重置链接（前端地址）
-        String resetUrl = "http://localhost:5173/reset-password?token=" + token;
+        String resetUrl = frontendBaseUrl.replaceAll("/+$", "") + "/reset-password?token=" + token;
         log.info("Password reset token generated for user {} ({}): {}",
                 user.getUsername(), req.getEmail(), resetUrl);
 

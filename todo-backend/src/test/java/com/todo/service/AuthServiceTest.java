@@ -41,6 +41,7 @@ class AuthServiceTest {
         // @Value not processed in pure Mockito; inject manually
         ReflectionTestUtils.setField(authService, "registrationOpenDefault", true);
         ReflectionTestUtils.setField(authService, "inviteRequiredDefault", false);
+        ReflectionTestUtils.setField(authService, "frontendBaseUrl", "https://todo.example.com/app/");
         lenient().when(redis.opsForValue()).thenReturn(valueOps);
         lenient().when(jwtUtil.generateAccessToken(any(), any(), any())).thenReturn("access-token");
         lenient().when(jwtUtil.generateRefreshToken(any(), any())).thenReturn("refresh-token");
@@ -184,6 +185,20 @@ class AuthServiceTest {
     }
 
     // ── helpers ───────────────────────────────────────────────────────────────
+
+    @Test
+    void forgotPassword_usesConfiguredFrontendBaseUrl() {
+        User user = user(7L, "alice", "alice@test.com", "encoded", "user");
+        when(userMapper.selectOne(any())).thenReturn(user);
+
+        AuthDto.ForgotPasswordRequest req = new AuthDto.ForgotPasswordRequest();
+        req.setEmail("alice@test.com");
+
+        AuthDto.ForgotPasswordResponse result = authService.forgotPassword(req);
+
+        assertThat(result.getResetUrl()).startsWith("https://todo.example.com/app/reset-password?token=");
+        verify(valueOps).set(startsWith(AuthService.RESET_TOKEN_KEY), eq("7"), eq(15L), eq(TimeUnit.MINUTES));
+    }
 
     private AuthDto.RegisterRequest registerReq(String username, String email, String password) {
         AuthDto.RegisterRequest req = new AuthDto.RegisterRequest();

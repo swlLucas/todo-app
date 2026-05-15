@@ -58,6 +58,7 @@ mybatis-plus:
   mapper-locations: classpath*:/mapper/**/*.xml
 
 app:
+  frontend-base-url: ${FRONTEND_BASE_URL:http://115.190.233.2:3000}
   oss:
     endpoint: https://s3.cn-east-1.qiniucs.com
     access-key: ${OSS_ACCESS_KEY}
