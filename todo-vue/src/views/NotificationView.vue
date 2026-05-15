@@ -99,30 +99,36 @@ function fmtTime(ts: string) {
 }
 
 function iconBg(type: string) {
+  const key = type.toUpperCase()
   const map: Record<string, string> = {
-    task_reminder: 'rgba(99,102,241,0.1)',
-    task_assigned: 'rgba(16,185,129,0.1)',
-    system: 'rgba(245,158,11,0.1)',
+    TASK_REMINDER: 'rgba(37,99,235,0.1)',
+    TASK_COMPLETED: 'rgba(16,185,129,0.1)',
+    SYSTEM: 'rgba(124,58,237,0.1)',
+    BULK_ACTION: 'rgba(245,158,11,0.1)',
   }
-  return map[type] || 'rgba(107,114,128,0.1)'
+  return map[key] || 'rgba(107,114,128,0.1)'
 }
 
 function iconColor(type: string) {
+  const key = type.toUpperCase()
   const map: Record<string, string> = {
-    task_reminder: '#6366f1',
-    task_assigned: '#10b981',
-    system: '#f59e0b',
+    TASK_REMINDER: '#2563eb',
+    TASK_COMPLETED: '#10b981',
+    SYSTEM: '#7c3aed',
+    BULK_ACTION: '#f59e0b',
   }
-  return map[type] || '#6b7280'
+  return map[key] || '#6b7280'
 }
 
 function iconClass(type: string) {
+  const key = type.toUpperCase()
   const map: Record<string, string> = {
-    task_reminder: 'bi bi-calendar-check',
-    task_assigned: 'bi bi-person-plus',
-    system: 'bi bi-info-circle',
+    TASK_REMINDER: 'bi bi-alarm',
+    TASK_COMPLETED: 'bi bi-check-circle',
+    SYSTEM: 'bi bi-info-circle',
+    BULK_ACTION: 'bi bi-list-task',
   }
-  return map[type] || 'bi bi-bell'
+  return map[key] || 'bi bi-bell'
 }
 
 async function handleClick(n: NotificationItem) {
