@@ -11,6 +11,25 @@
 ### Changed
 ### Fixed
 
+## [4.2.0] — 2026-05-15
+
+### Added
+- 任务级定时提醒 — `Task` 新增 `remindAt` / `remindedAt` / `reminderEnabled` 字段
+- 提醒调度 — `ReminderScheduler` 每分钟扫描到期任务，`ReminderMessage` 支持 `DAILY` / `TASK` 双模式
+- `TaskMapper.selectDueReminderTasks` 查询 + 部分索引 `idx_tasks_due_reminders`
+- `schema.sql` 补全 `user_wechat_bindings` 表 DDL（v4.1 遗留）
+- `AGENTS.md` — Codex 协作上下文文档，与 `CLAUDE.md` 同步双写约定
+- 数据库迁移脚本 `upgrade-v4.2.sql`
+
+### Changed
+- 任务卡片 / 输入框 UI 大幅重构（`TaskItem.vue`、`TaskCompose.vue`、`Masthead.vue`、`App.vue`、`global.css`）
+- 前端类型与 SDK 重新生成（`openapi.json` + `api/generated/*`），覆盖 reminder 新字段
+- `CLAUDE.md` 顶部新增 "协作约定" 段，约束 Codex / Claude Code 双侧文档同步
+
+### Fixed
+- 密码重置链接不再硬编码 `localhost:5173` — `AuthService` 改读 `app.frontend-base-url`（dev 默认 `localhost:5173`，prod 默认 `http://115.190.233.2:3000`）
+- 通知类型大小写错位 — `NotificationView` 改用大写 key 与后端 `TASK_REMINDER` / `TASK_COMPLETED` / `SYSTEM` / `BULK_ACTION` 枚举对齐
+
 ## [4.1.0] — 2026-05-11
 
 ### Added
