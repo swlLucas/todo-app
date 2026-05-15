@@ -13,7 +13,7 @@
 
     <groupId>com.todo</groupId>
     <artifactId>todo-backend</artifactId>
-    <version>4.2.0</version>
+    <version>4.2.1</version>
     <description>Todo backend with Spring Boot, MyBatis-Plus, MySQL, Redis, JWT</description>
 
     <properties>
@@ -146,6 +146,14 @@
                         </exclude>
                     </excludes>
                 </configuration>
+                <executions>
+                    <execution>
+                        <!-- 生成 META-INF/build-info.properties，供 BuildProperties 注入 -->
+                        <goals>
+                            <goal>build-info</goal>
+                        </goals>
+                    </execution>
+                </executions>
             </plugin>
         </plugins>
     </build>

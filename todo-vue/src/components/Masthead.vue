@@ -1,8 +1,9 @@
 <template>
   <nav class="masthead">
-    <RouterLink to="/" class="brand">
+    <RouterLink to="/" class="brand" :title="versionTooltip">
       <span class="brand-mark"><i class="bi bi-check2-square"></i></span>
       <span class="brand-text">Todo</span>
+      <span class="brand-version">v{{ appVersion }}</span>
     </RouterLink>
 
     <div class="nav-links">
@@ -32,10 +33,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { useThemeStore } from '@/stores/theme'
 import { useNotificationStore } from '@/stores/notification'
+import { request } from '@/api/http'
 
 defineProps<{ username: string; isAdmin?: boolean }>()
 defineEmits<{ logout: [] }>()
@@ -43,8 +45,23 @@ defineEmits<{ logout: [] }>()
 const themeStore = useThemeStore()
 const notifStore = useNotificationStore()
 
-onMounted(() => {
+const appVersion = __APP_VERSION__
+const backendVersion = ref<string>('')
+const versionTooltip = computed(() =>
+  backendVersion.value && backendVersion.value !== appVersion
+    ? `前端 v${appVersion} / 后端 v${backendVersion.value}`
+    : `Todo v${appVersion}`
+)
+
+onMounted(async () => {
   notifStore.fetchUnreadCount()
+  // 顺便取后端版本，不阻塞页面（request 已解包 ApiResponse.data）
+  try {
+    const res = await request<{ version?: string; status?: string }>('/health')
+    backendVersion.value = res?.version ?? ''
+  } catch {
+    /* 忽略；健康检查失败不影响导航栏 */
+  }
 })
 
 const dateStr = computed(() =>
@@ -92,6 +109,16 @@ const dateStr = computed(() =>
 
 .brand-text {
   font-size: 15px;
+}
+
+.brand-version {
+  color: var(--ink-3);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--accent-soft);
 }
 
 .nav-links {

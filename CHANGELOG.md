@@ -11,6 +11,24 @@
 ### Changed
 ### Fixed
 
+## [4.2.1] — 2026-05-15
+
+### Added
+- 前后端版本号可见 — Masthead 显示前端 `v4.2.1`，hover 展示后端版本（来自 `/api/health.data.version`）
+- 后端 `/health` 响应新增 `version` 字段，由 spring-boot-maven-plugin 的 `build-info` 目标自动写入 `META-INF/build-info.properties`
+- 前端构建期通过 `vite.config.ts` 的 `define` 注入 `__APP_VERSION__`，与 `package.json#version` 同步
+- 同步前端 `package.json#version`，与后端 `pom.xml` 保持一致
+
+### Changed
+- `deploy.ps1` 改进：
+  - 非交互模式下 `Read-Host` 自动默认通过（不再卡 NonInteractive 报错）
+  - tag 已存在时跳过 release commit + retag，避免重复
+  - CHANGELOG 检查改看最近 10 个 commit + 工作区，覆盖"先 commit 再部署"的情形
+- `CLAUDE.md` 校正：健康检查正确入口为 `http://115.190.233.2:3000/api/health`（经前端 nginx 反代；后端 8080 未暴露宿主机）
+
+### Fixed
+- `SseController` 在 token 无效时改抛 `UnauthorizedException`，让 GlobalExceptionHandler 返回 401；之前抛 `IllegalArgumentException` 会以 5xx 全栈错误污染日志
+
 ## [4.2.0] — 2026-05-15
 
 ### Added

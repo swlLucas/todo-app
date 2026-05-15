@@ -21,11 +21,22 @@ $RemoteBase  = '/usr/todo'
 # ---- 0. 版本检查 ----
 Push-Location D:/ClaudeCodeProject/toDo
 
+# 非交互模式（PS 用 -NonInteractive 或在 CI 中跑）下，所有 Read-Host 默认放行（"y"）
+$Interactive = [Environment]::UserInteractive -and -not $Host.Name.Contains('NonInteractive')
+
+function Confirm-Or-Default([string]$prompt, [string]$default = 'y') {
+  if (-not $Interactive) {
+    Write-Host "$prompt [non-interactive: $default]" -ForegroundColor DarkGray
+    return $default
+  }
+  return Read-Host $prompt
+}
+
 $gitStatus = git status --porcelain
 if ($gitStatus) {
   Write-Host "WARNING: Git working tree is not clean:" -ForegroundColor Yellow
   Write-Host $gitStatus
-  $confirm = Read-Host "Continue anyway? (y/n)"
+  $confirm = Confirm-Or-Default "Continue anyway? (y/n)"
   if ($confirm -ne 'y') { Pop-Location; exit 1 }
 }
 
@@ -34,15 +45,30 @@ if (-not $currentVer) { $currentVer = "v0.0.0" }
 Write-Host "Current version: $currentVer" -ForegroundColor Cyan
 
 if (-not $Version) {
-  $Version = Read-Host "Enter new version (e.g. v4.2.0, press Enter to skip tagging)"
+  if ($Interactive) {
+    $Version = Read-Host "Enter new version (e.g. v4.2.0, press Enter to skip tagging)"
+  } else {
+    Write-Host "No -Version specified and shell is non-interactive; will skip tagging." -ForegroundColor DarkGray
+  }
 }
 
+# Tag 已存在则提示并跳过（防止覆盖手动 commit 出的 release）
+$tagExists = $false
 if ($Version) {
-  # 检查 CHANGELOG.md 是否已更新
-  $changelogDiff = git diff HEAD -- CHANGELOG.md
-  if (-not $changelogDiff) {
-    Write-Host "WARNING: CHANGELOG.md has no changes since last commit." -ForegroundColor Yellow
-    $confirm = Read-Host "Continue without changelog update? (y/n)"
+  git rev-parse -q --verify "refs/tags/$Version" *> $null
+  if ($LASTEXITCODE -eq 0) {
+    Write-Host "Tag $Version already exists; will skip release commit + retag." -ForegroundColor DarkGray
+    $tagExists = $true
+  }
+}
+
+if ($Version -and -not $tagExists) {
+  # CHANGELOG 检查：看最近 10 个 commit 中是否动过 CHANGELOG.md（覆盖"已 commit 但未 tag"的情形）
+  $changelogTouched = git log -10 --name-only --pretty=format: -- CHANGELOG.md | Where-Object { $_ -match 'CHANGELOG\.md' }
+  $changelogDirty = git diff HEAD -- CHANGELOG.md
+  if (-not $changelogTouched -and -not $changelogDirty) {
+    Write-Host "WARNING: CHANGELOG.md has no changes in the last 10 commits or working tree." -ForegroundColor Yellow
+    $confirm = Confirm-Or-Default "Continue without changelog update? (y/n)"
     if ($confirm -ne 'y') { Pop-Location; exit 1 }
   }
 }
@@ -111,12 +137,20 @@ ssh $RemoteHost $remoteCmd
 if ($LASTEXITCODE -ne 0) { exit 1 }
 
 # ---- 5. 打版本 tag ----
-if ($Version) {
+if ($Version -and $tagExists) {
+  Write-Host "===== [5/5] Tag $Version 已存在，跳过 commit + tag =====" -ForegroundColor DarkGray
+} elseif ($Version) {
   Write-Host "===== [5/5] 创建 git tag: $Version =====" -ForegroundColor Cyan
   Push-Location D:/ClaudeCodeProject/toDo
+  # CHANGELOG 已 commit 时 git add 是 no-op；未 commit 时一并带入 release commit
   git add CHANGELOG.md
-  git commit -m "chore: release $Version" --allow-empty
-  git tag $Version -m "$Version"
+  $stagedDiff = git diff --cached --name-only
+  if ($stagedDiff) {
+    git commit -m "chore: release $Version"
+  } else {
+    Write-Host "  no staged changes for release commit; tagging current HEAD" -ForegroundColor DarkGray
+  }
+  git tag -a $Version -m "$Version"
   Pop-Location
   Write-Host "Tag $Version created. Run 'git push --tags' to push to remote." -ForegroundColor Green
 } else {

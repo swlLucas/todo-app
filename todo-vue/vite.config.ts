@@ -4,6 +4,9 @@ import legacy from '@vitejs/plugin-legacy'
 import { resolve } from 'path'
 import fs from 'fs'
 
+// 从 package.json 读版本号，构建时注入到 __APP_VERSION__
+const pkg = JSON.parse(fs.readFileSync(resolve(__dirname, 'package.json'), 'utf-8')) as { version: string }
+
 // 微信兼容：模块脚本不执行 → 动态注入 SystemJS
 // 桌面浏览器：保持原生 module 脚本（Vite 默认输出）
 function wechatCompat() {
@@ -41,6 +44,9 @@ function wechatCompat() {
 export default defineConfig({
   plugins: [vue(), legacy({ targets: ['defaults', 'not IE 11'] }), wechatCompat()],
   resolve: { alias: { '@': resolve(__dirname, 'src') } },
+  define: {
+    __APP_VERSION__: JSON.stringify(pkg.version),
+  },
   build: {
     target: ['es2020', 'chrome80', 'firefox80', 'safari14'],
     minify: 'terser',

@@ -1,5 +1,6 @@
 package com.todo.controller;
 
+import com.todo.exception.UnauthorizedException;
 import com.todo.security.JwtUtil;
 import com.todo.service.SseService;
 import lombok.RequiredArgsConstructor;
@@ -26,10 +27,10 @@ public class SseController {
      */
     @GetMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter stream(@RequestParam String token) {
+        // 无效 / 过期 / 非 access token：返回 401，让前端 EventSource 走 error 重连
+        // 之前抛 IllegalArgumentException 会被 Tomcat 当作 5xx 打全栈错误日志
         if (!jwtUtil.isValid(token) || !"access".equals(jwtUtil.getType(token))) {
-            SseEmitter emitter = new SseEmitter();
-            emitter.completeWithError(new IllegalArgumentException("Invalid token"));
-            return emitter;
+            throw new UnauthorizedException("Invalid or expired token");
         }
         Long userId = jwtUtil.getUserId(token);
         return sseService.subscribe(userId);

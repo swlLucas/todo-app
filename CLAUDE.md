@@ -42,8 +42,8 @@
 - 时区固定为 `Asia/Shanghai`
 - 服务器地址：**115.190.233.2**
 - 前端访问：http://115.190.233.2:3000
-- API 地址：http://115.190.233.2:8080/api
-- 健康检查：http://115.190.233.2:8080/api/health
+- API 地址：http://115.190.233.2:3000/api（经前端 nginx 反代到后端容器；后端 8080 端口未映射到宿主机）
+- 健康检查：http://115.190.233.2:3000/api/health
 - SSH/管理：通过服务器 IP `115.190.233.2` 连接
 
 ---
@@ -710,7 +710,7 @@ qmd embed
 3. [ ] 后端测试通过：`cd todo-backend && mvn test`
 4. [ ] 前端构建通过：`cd todo-vue && npm run build`
 5. [ ] 运行部署：`.\deploy.ps1 -Version vX.Y.Z`
-6. [ ] 验证线上：`curl http://115.190.233.2:8080/api/health`
+6. [ ] 验证线上：`curl http://115.190.233.2:3000/api/health`（响应 `data.version` 应为新发布版本）
 7. [ ] 推送 tag：`git push origin main --tags`（如有 remote）
 
 ### 常用 Git 操作
