@@ -69,21 +69,23 @@ $Tarball = "${ProjectName}.tar.gz"
 if (Test-Path $Tarball) { Remove-Item $Tarball }
 
 Push-Location ..
-tar \
-    --exclude="$ProjectName/todo-vue/node_modules" \
-    --exclude="$ProjectName/todo-vue/.vite" \
-    --exclude="$ProjectName/todo-backend/target/classes" \
-    --exclude="$ProjectName/todo-backend/target/test-classes" \
-    --exclude="$ProjectName/todo-backend/target/generated-sources" \
-    --exclude="$ProjectName/todo-backend/target/maven-archiver" \
-    --exclude="$ProjectName/todo-backend/target/maven-status" \
-    --exclude="$ProjectName/todo-backend/target/surefire-reports" \
-    --exclude="$ProjectName/todo-backend/target/*.original" \
-    --exclude="$ProjectName/.git" \
-    --exclude="$ProjectName/.idea" \
-    --exclude="$ProjectName/.vscode" \
-    --exclude="$ProjectName/$Tarball" \
-    -czf "$ProjectName/$Tarball" \
+tar `
+    --exclude="$ProjectName/todo-vue/node_modules" `
+    --exclude="$ProjectName/todo-vue/.vite" `
+    --exclude="$ProjectName/todo-backend/target/classes" `
+    --exclude="$ProjectName/todo-backend/target/test-classes" `
+    --exclude="$ProjectName/todo-backend/target/generated-sources" `
+    --exclude="$ProjectName/todo-backend/target/maven-archiver" `
+    --exclude="$ProjectName/todo-backend/target/maven-status" `
+    --exclude="$ProjectName/todo-backend/target/surefire-reports" `
+    --exclude="$ProjectName/todo-backend/target/*.original" `
+    --exclude="$ProjectName/.git" `
+    --exclude="$ProjectName/.idea" `
+    --exclude="$ProjectName/.vscode" `
+    --exclude="$ProjectName/.agents" `
+    --exclude="$ProjectName/.claude/worktrees" `
+    --exclude="$ProjectName/$Tarball" `
+    -czf "$ProjectName/$Tarball" `
     "$ProjectName"
 if ($LASTEXITCODE -gt 1) { Pop-Location; exit 1 }
 Pop-Location
