@@ -24,6 +24,10 @@ todo-vue/yarn-error.log*
 .idea/
 *.iml
 
+# Agent / Claude harness 本地状态
+.agents/
+.claude/worktrees/
+
 # OS
 .DS_Store
 Thumbs.db
