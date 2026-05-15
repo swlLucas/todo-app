@@ -878,18 +878,21 @@ function onDateSearch() {
 
 // -------- 任务操作 --------
 function onAddTask(payload: {
-  text: string; taskDate: string
-  isSports: boolean; calories?: number; duration?: number
-  images: CreateTaskRequest['images']; links: CreateTaskRequest['links']
+	  text: string; taskDate: string
+	  isSports: boolean; calories?: number; duration?: number
+	  remindAt?: string; reminderEnabled?: boolean
+	  images: CreateTaskRequest['images']; links: CreateTaskRequest['links']
   tagIds: number[]
 }) {
   taskStore.addTask({
     text:     payload.text,
     taskDate: payload.taskDate,
     isSports: payload.isSports,
-    calories: payload.calories,
-    duration: payload.duration,
-    images:   payload.images,
+	    calories: payload.calories,
+	    duration: payload.duration,
+	    remindAt: payload.remindAt,
+	    reminderEnabled: payload.reminderEnabled,
+	    images:   payload.images,
     links:    payload.links,
     tagIds:   payload.tagIds
   }).then(() => {
@@ -929,19 +932,23 @@ function onDelete(id: number) {
 
 function onUpdate(id: number, payload: {
   text: string
-  isSports: boolean
-  calories?: number
-  duration?: number
-  images: UpdateTaskRequest['images']
+	  isSports: boolean
+	  calories?: number
+	  duration?: number
+	  remindAt?: string
+	  reminderEnabled?: boolean
+	  images: UpdateTaskRequest['images']
   links: UpdateTaskRequest['links']
   tagIds: number[]
 }) {
   taskStore.updateTask(id, {
     text:     payload.text,
     isSports: payload.isSports,
-    calories: payload.calories,
-    duration: payload.duration,
-    images:   payload.images,
+	    calories: payload.calories,
+	    duration: payload.duration,
+	    remindAt: payload.remindAt,
+	    reminderEnabled: payload.reminderEnabled,
+	    images:   payload.images,
     links:    payload.links,
     tagIds:   payload.tagIds
   }).then(() => {

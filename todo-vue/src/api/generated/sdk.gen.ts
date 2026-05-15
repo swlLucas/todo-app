@@ -2,7 +2,7 @@
 
 import type { Client, Options as Options2, TDataShape } from './client';
 import { client } from './client.gen';
-import type { AddAsTaskData, AddAsTaskResponses, BulkData, BulkResponses, CopyData, CopyResponses, Create1Data, Create1Responses, Create2Data, Create2Responses, Create3Data, Create3Responses, Create4Data, Create4Responses, CreateData, CreateResponses, DashboardData, DashboardResponses, DatesData, DatesResponses, DayStatsData, DayStatsResponses, Delete1Data, Delete1Responses, Delete2Data, Delete2Responses, Delete3Data, Delete3Responses, Delete4Data, Delete4Responses, DeleteData, DeleteResponses, DisableUserData, DisableUserResponses, EnableUserData, EnableUserResponses, ExportJsonData, ExportJsonResponses, ForgotPasswordData, ForgotPasswordResponses, Generate1Data, Generate1Responses, GenerateData, GenerateResponses, GenerateTodayData, GenerateTodayResponses, GetData, GetResponses, ImportJsonData, ImportJsonResponses, List1Data, List1Responses, List2Data, List2Responses, List3Data, List3Responses, List4Data, List4Responses, List5Data, List5Responses, ListByTaskData, ListByTaskResponses, ListByWeekdayData, ListByWeekdayResponses, ListCompletedData, ListCompletedResponses, ListData, ListResponses, ListUsersData, ListUsersResponses, LoginData, LoginResponses, LogoutData, LogoutResponses, MarkAllReadData, MarkAllReadResponses, MarkReadData, MarkReadResponses, MeData, MeResponses, RefreshData, RefreshResponses, RegisterData, RegisterResponses, ResetPasswordData, ResetPasswordResponses, RestoreData, RestoreResponses, RevokeData, RevokeResponses, Search1Data, Search1Responses, SearchData, SearchResponses, StatsData, StatsResponses, StreamData, StreamResponse, StreamResponses, TodayAnimeData, TodayAnimeResponses, Toggle1Data, Toggle1Responses, ToggleData, ToggleResponses, TotalSportsStatsData, TotalSportsStatsResponses, Update1Data, Update1Responses, Update2Data, Update2Responses, Update3Data, Update3Responses, Update4Data, Update4Responses, UpdateData, UpdateLinkedAnimeData, UpdateLinkedAnimeResponses, UpdateResponses, UploadBatchData, UploadBatchResponses, UploadData, UploadResponses, WatchOneData, WatchOneResponses } from './types.gen';
+import type { AddAsTaskData, AddAsTaskResponses, BulkData, BulkResponses, CopyData, CopyResponses, Create1Data, Create1Responses, Create2Data, Create2Responses, Create3Data, Create3Responses, Create4Data, Create4Responses, CreateData, CreateResponses, DashboardData, DashboardResponses, DatesData, DatesResponses, DayStatsData, DayStatsResponses, Delete1Data, Delete1Responses, Delete2Data, Delete2Responses, Delete3Data, Delete3Responses, Delete4Data, Delete4Responses, DeleteData, DeleteResponses, DisableUserData, DisableUserResponses, EnableUserData, EnableUserResponses, ExportJsonData, ExportJsonResponses, ForgotPasswordData, ForgotPasswordResponses, Generate1Data, Generate1Responses, GenerateData, GenerateResponses, GenerateTodayData, GenerateTodayResponses, GetData, GetResponses, HandleMessageData, HandleMessageResponses, ImportJsonData, ImportJsonResponses, List1Data, List1Responses, List2Data, List2Responses, List3Data, List3Responses, List4Data, List4Responses, List5Data, List5Responses, ListByTaskData, ListByTaskResponses, ListByWeekdayData, ListByWeekdayResponses, ListCompletedData, ListCompletedResponses, ListData, ListResponses, ListUsersData, ListUsersResponses, LoginData, LoginResponses, LogoutData, LogoutResponses, MarkAllReadData, MarkAllReadResponses, MarkReadData, MarkReadResponses, MeData, MeResponses, RefreshData, RefreshResponses, RegisterData, RegisterResponses, ResetPasswordData, ResetPasswordResponses, RestoreData, RestoreResponses, RevokeData, RevokeResponses, Search1Data, Search1Responses, SearchData, SearchResponses, StatsData, StatsResponses, StreamData, StreamResponse, StreamResponses, TodayAnimeData, TodayAnimeResponses, Toggle1Data, Toggle1Responses, ToggleData, ToggleResponses, TotalSportsStatsData, TotalSportsStatsResponses, Update1Data, Update1Responses, Update2Data, Update2Responses, Update3Data, Update3Responses, Update4Data, Update4Responses, UpdateData, UpdateLinkedAnimeData, UpdateLinkedAnimeResponses, UpdateResponses, UploadBatchData, UploadBatchResponses, UploadData, UploadResponses, VerifyData, VerifyResponses, WatchOneData, WatchOneResponses, WechatBindData, WechatBindingStatusData, WechatBindingStatusResponses, WechatBindResponses, WechatLoginData, WechatLoginResponses, WechatMpLoginData, WechatMpLoginResponses, WechatUnbindData, WechatUnbindResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -109,6 +109,22 @@ export const delete4 = <ThrowOnError extends boolean = false>(options: Options<D
 export const update4 = <ThrowOnError extends boolean = false>(options: Options<Update4Data, ThrowOnError>) => (options.client ?? client).put<Update4Responses, unknown, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/animes/{id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+export const verify = <ThrowOnError extends boolean = false>(options: Options<VerifyData, ThrowOnError>) => (options.client ?? client).get<VerifyResponses, unknown, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/wechat/callback',
+    ...options
+});
+
+export const handleMessage = <ThrowOnError extends boolean = false>(options: Options<HandleMessageData, ThrowOnError>) => (options.client ?? client).post<HandleMessageResponses, unknown, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/wechat/callback',
     ...options,
     headers: {
         'Content-Type': 'application/json',
@@ -237,6 +253,42 @@ export const uploadBatch = <ThrowOnError extends boolean = false>(options: Optio
 export const importJson = <ThrowOnError extends boolean = false>(options: Options<ImportJsonData, ThrowOnError>) => (options.client ?? client).post<ImportJsonResponses, unknown, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/data/import/json',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+export const wechatUnbind = <ThrowOnError extends boolean = false>(options?: Options<WechatUnbindData, ThrowOnError>) => (options?.client ?? client).post<WechatUnbindResponses, unknown, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/auth/wechat-unbind',
+    ...options
+});
+
+export const wechatMpLogin = <ThrowOnError extends boolean = false>(options: Options<WechatMpLoginData, ThrowOnError>) => (options.client ?? client).post<WechatMpLoginResponses, unknown, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/auth/wechat-mp-login',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+export const wechatLogin = <ThrowOnError extends boolean = false>(options: Options<WechatLoginData, ThrowOnError>) => (options.client ?? client).post<WechatLoginResponses, unknown, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/auth/wechat-login',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+export const wechatBind = <ThrowOnError extends boolean = false>(options: Options<WechatBindData, ThrowOnError>) => (options.client ?? client).post<WechatBindResponses, unknown, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/auth/wechat-bind',
     ...options,
     headers: {
         'Content-Type': 'application/json',
@@ -417,6 +469,12 @@ export const list3 = <ThrowOnError extends boolean = false>(options?: Options<Li
 export const exportJson = <ThrowOnError extends boolean = false>(options?: Options<ExportJsonData, ThrowOnError>) => (options?.client ?? client).get<ExportJsonResponses, unknown, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/data/export/json',
+    ...options
+});
+
+export const wechatBindingStatus = <ThrowOnError extends boolean = false>(options?: Options<WechatBindingStatusData, ThrowOnError>) => (options?.client ?? client).get<WechatBindingStatusResponses, unknown, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/auth/wechat/binding-status',
     ...options
 });
 

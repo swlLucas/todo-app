@@ -29,6 +29,9 @@ CREATE TABLE IF NOT EXISTS tasks (
     calories   INT,
     duration   INT,
     ice_cream  INT,
+    remind_at  TIMESTAMP,
+    reminded_at TIMESTAMP,
+    reminder_enabled BOOLEAN NOT NULL DEFAULT false,
     deleted    SMALLINT     NOT NULL DEFAULT 0,
     deleted_at TIMESTAMP,
     created_at TIMESTAMP    NOT NULL,
@@ -40,6 +43,7 @@ CREATE INDEX IF NOT EXISTS idx_tasks_user_done ON tasks (user_id, done);
 CREATE INDEX IF NOT EXISTS idx_tasks_deleted   ON tasks (deleted);
 -- 部分索引：只索引未删除数据，体积小、查询更快
 CREATE INDEX IF NOT EXISTS idx_tasks_active    ON tasks (user_id, task_date DESC) WHERE deleted = 0;
+CREATE INDEX IF NOT EXISTS idx_tasks_due_reminders ON tasks (remind_at) WHERE reminder_enabled = true AND reminded_at IS NULL AND done = false AND deleted = 0;
 -- GIN 索引：支持 ILIKE 全文搜索走索引（pg_trgm）
 CREATE INDEX IF NOT EXISTS idx_tasks_text_trgm ON tasks USING GIN (text gin_trgm_ops);
 
@@ -167,3 +171,31 @@ CREATE TABLE IF NOT EXISTS audit_logs (
 
 CREATE INDEX IF NOT EXISTS idx_audit_logs_user_id    ON audit_logs (user_id);
 CREATE INDEX IF NOT EXISTS idx_audit_logs_created_at ON audit_logs (created_at DESC);
+
+CREATE TABLE IF NOT EXISTS user_wechat_bindings (
+    id          BIGSERIAL    PRIMARY KEY,
+    user_id     BIGINT       NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    openid      VARCHAR(128) NOT NULL,
+    app_type    VARCHAR(20)  NOT NULL DEFAULT 'miniprogram',
+    unionid     VARCHAR(128),
+    nickname    VARCHAR(100),
+    avatar_url  VARCHAR(500),
+    created_at  TIMESTAMP    NOT NULL DEFAULT NOW(),
+    updated_at  TIMESTAMP    NOT NULL DEFAULT NOW(),
+    UNIQUE(openid, app_type)
+);
+
+CREATE INDEX IF NOT EXISTS idx_wx_bind_user ON user_wechat_bindings (user_id);
+CREATE INDEX IF NOT EXISTS idx_wx_bind_openid ON user_wechat_bindings (openid);
+
+CREATE TABLE IF NOT EXISTS user_wechat_subscriptions (
+    id          BIGSERIAL    PRIMARY KEY,
+    user_id     BIGINT       NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    template_id VARCHAR(100) NOT NULL,
+    subscribed  BOOLEAN      NOT NULL DEFAULT true,
+    created_at  TIMESTAMP    NOT NULL DEFAULT NOW(),
+    updated_at  TIMESTAMP    NOT NULL DEFAULT NOW(),
+    UNIQUE(user_id, template_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_wx_subs_user ON user_wechat_subscriptions (user_id);

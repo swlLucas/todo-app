@@ -279,6 +279,37 @@ class TaskServiceTest {
         assertThat(captor.getValue().getIceCream()).isEqualTo(2); // 90/45 = 2
     }
 
+    @Test
+    void create_withReminderFields_persistsReminder() {
+        LocalDateTime remindAt = LocalDateTime.of(2026, 5, 14, 9, 30);
+        TaskDto.CreateRequest req = new TaskDto.CreateRequest();
+        req.setText("remind me");
+        req.setReminderEnabled(true);
+        req.setRemindAt(remindAt);
+
+        doAnswer(inv -> {
+            ((Task) inv.getArgument(0)).setId(13L);
+            return 1;
+        }).when(taskMapper).insert(any(Task.class));
+        when(taskMapper.selectByIdWithAttachments(eq(13L), eq(USER_ID))).thenReturn(
+                Task.builder()
+                        .id(13L).userId(USER_ID).text("remind me").done(false)
+                        .taskDate(LocalDate.now()).reminderEnabled(true).remindAt(remindAt)
+                        .images(List.of()).links(List.of())
+                        .createdAt(LocalDateTime.now()).updatedAt(LocalDateTime.now())
+                        .build());
+
+        TaskDto.TaskResponse result = taskService.create(USER_ID, req);
+
+        ArgumentCaptor<Task> captor = ArgumentCaptor.forClass(Task.class);
+        verify(taskMapper).insert(captor.capture());
+        assertThat(captor.getValue().getReminderEnabled()).isTrue();
+        assertThat(captor.getValue().getRemindAt()).isEqualTo(remindAt);
+        assertThat(captor.getValue().getRemindedAt()).isNull();
+        assertThat(result.getReminderEnabled()).isTrue();
+        assertThat(result.getRemindAt()).isEqualTo(remindAt);
+    }
+
     // ══════════════════════════════════════════════════════
     //  update
     // ══════════════════════════════════════════════════════

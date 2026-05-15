@@ -14,6 +14,9 @@
         <result property="isSports"  column="is_sports"/>
         <result property="calories"  column="calories"/>
         <result property="duration"  column="duration"/>
+        <result property="remindAt"  column="remind_at"/>
+        <result property="remindedAt" column="reminded_at"/>
+        <result property="reminderEnabled" column="reminder_enabled"/>
         <result property="deleted"   column="deleted"/>
         <result property="deletedAt" column="deleted_at"/>
         <result property="createdAt" column="created_at"/>
@@ -42,6 +45,7 @@
             t.id          AS t_id,
             t.user_id, t.text, t.done, t.task_date, t.anime_id,
             t.ice_cream, t.is_sports, t.calories, t.duration,
+            t.remind_at, t.reminded_at, t.reminder_enabled,
             t.deleted, t.deleted_at, t.created_at, t.updated_at,
             i.id          AS img_id,
             i.task_id     AS img_task_id,
@@ -76,6 +80,7 @@
             t.id          AS t_id,
             t.user_id, t.text, t.done, t.task_date, t.anime_id,
             t.ice_cream, t.is_sports, t.calories, t.duration,
+            t.remind_at, t.reminded_at, t.reminder_enabled,
             t.deleted, t.deleted_at, t.created_at, t.updated_at,
             i.id          AS img_id,
             i.task_id     AS img_task_id,
@@ -265,6 +270,7 @@
             t.id          AS t_id,
             t.user_id, t.text, t.done, t.task_date, t.anime_id,
             t.ice_cream, t.is_sports, t.calories, t.duration,
+            t.remind_at, t.reminded_at, t.reminder_enabled,
             t.deleted, t.deleted_at, t.created_at, t.updated_at,
             i.id          AS img_id,
             i.task_id     AS img_task_id,
@@ -312,5 +318,25 @@
           AND deleted   = 0
         GROUP BY user_id
     </select>
+
+    <select id="selectDueReminderTasks" resultType="com.todo.entity.Task">
+        SELECT *
+        FROM tasks
+        WHERE reminder_enabled = true
+          AND remind_at IS NOT NULL
+          AND remind_at &lt;= #{now}
+          AND reminded_at IS NULL
+          AND done = false
+          AND deleted = 0
+        ORDER BY remind_at ASC
+        LIMIT 200
+    </select>
+
+    <update id="markReminderSent">
+        UPDATE tasks
+        SET reminded_at = #{now}
+        WHERE id = #{id}
+          AND reminded_at IS NULL
+    </update>
 
 </mapper>

@@ -54,6 +54,8 @@ export type UpdateRequest = {
     isSports?: boolean;
     calories?: number;
     duration?: number;
+    remindAt?: string;
+    reminderEnabled?: boolean;
     images?: Array<ImageRef>;
     links?: Array<LinkRef>;
     tagIds?: Array<number>;
@@ -106,6 +108,9 @@ export type TaskResponse = {
     isSports?: boolean;
     calories?: number;
     duration?: number;
+    remindAt?: string;
+    remindedAt?: string;
+    reminderEnabled?: boolean;
     images?: Array<ImageItem>;
     links?: Array<LinkItem>;
     tags?: Array<TagResponse>;
@@ -183,6 +188,8 @@ export type CreateRequest = {
     isSports?: boolean;
     calories?: number;
     duration?: number;
+    remindAt?: string;
+    reminderEnabled?: boolean;
     images?: Array<ImageRef>;
     links?: Array<LinkRef>;
     tagIds?: Array<number>;
@@ -267,22 +274,22 @@ export type ImportResult = {
     tagsCreated?: number;
 };
 
-export type ResetPasswordRequest = {
-    token?: string;
-    password?: string;
+export type LoginRequest = {
+    code?: string;
+    state?: string;
 };
 
-export type RegisterRequest = {
-    username?: string;
-    email?: string;
-    password?: string;
-    inviteCode?: string;
-};
-
-export type ApiResponseTokenResponse = {
+export type ApiResponseLoginResponse = {
     code?: number;
     message?: string;
-    data?: TokenResponse;
+    data?: LoginResponse;
+};
+
+export type LoginResponse = {
+    token?: TokenResponse;
+    newUser?: boolean;
+    nickname?: string;
+    avatarUrl?: string;
 };
 
 export type TokenResponse = {
@@ -302,13 +309,30 @@ export type UserInfo = {
     enabled?: boolean;
 };
 
-export type RefreshRequest = {
-    refreshToken?: string;
+export type BindRequest = {
+    code?: string;
 };
 
-export type LoginRequest = {
-    username?: string;
+export type ResetPasswordRequest = {
+    token?: string;
     password?: string;
+};
+
+export type RegisterRequest = {
+    username?: string;
+    email?: string;
+    password?: string;
+    inviteCode?: string;
+};
+
+export type ApiResponseTokenResponse = {
+    code?: number;
+    message?: string;
+    data?: TokenResponse;
+};
+
+export type RefreshRequest = {
+    refreshToken?: string;
 };
 
 export type ForgotPasswordRequest = {
@@ -520,6 +544,18 @@ export type ApiResponseJsonExport = {
     code?: number;
     message?: string;
     data?: JsonExport;
+};
+
+export type ApiResponseBindingStatus = {
+    code?: number;
+    message?: string;
+    data?: BindingStatus;
+};
+
+export type BindingStatus = {
+    bound?: boolean;
+    nickname?: string;
+    avatarUrl?: string;
 };
 
 export type ApiResponseUserInfo = {
@@ -825,6 +861,47 @@ export type Update4Responses = {
 
 export type Update4Response = Update4Responses[keyof Update4Responses];
 
+export type VerifyData = {
+    body?: never;
+    path?: never;
+    query: {
+        signature: string;
+        timestamp: string;
+        nonce: string;
+        echostr: string;
+    };
+    url: '/wechat/callback';
+};
+
+export type VerifyResponses = {
+    /**
+     * OK
+     */
+    200: string;
+};
+
+export type VerifyResponse = VerifyResponses[keyof VerifyResponses];
+
+export type HandleMessageData = {
+    body: string;
+    path?: never;
+    query: {
+        signature: string;
+        timestamp: string;
+        nonce: string;
+    };
+    url: '/wechat/callback';
+};
+
+export type HandleMessageResponses = {
+    /**
+     * OK
+     */
+    200: string;
+};
+
+export type HandleMessageResponse = HandleMessageResponses[keyof HandleMessageResponses];
+
 export type ListData = {
     body?: never;
     path?: never;
@@ -1105,6 +1182,70 @@ export type ImportJsonResponses = {
 
 export type ImportJsonResponse = ImportJsonResponses[keyof ImportJsonResponses];
 
+export type WechatUnbindData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/auth/wechat-unbind';
+};
+
+export type WechatUnbindResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponseVoid;
+};
+
+export type WechatUnbindResponse = WechatUnbindResponses[keyof WechatUnbindResponses];
+
+export type WechatMpLoginData = {
+    body: LoginRequest;
+    path?: never;
+    query?: never;
+    url: '/auth/wechat-mp-login';
+};
+
+export type WechatMpLoginResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponseLoginResponse;
+};
+
+export type WechatMpLoginResponse = WechatMpLoginResponses[keyof WechatMpLoginResponses];
+
+export type WechatLoginData = {
+    body: LoginRequest;
+    path?: never;
+    query?: never;
+    url: '/auth/wechat-login';
+};
+
+export type WechatLoginResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponseLoginResponse;
+};
+
+export type WechatLoginResponse = WechatLoginResponses[keyof WechatLoginResponses];
+
+export type WechatBindData = {
+    body: BindRequest;
+    path?: never;
+    query?: never;
+    url: '/auth/wechat-bind';
+};
+
+export type WechatBindResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponseVoid;
+};
+
+export type WechatBindResponse = WechatBindResponses[keyof WechatBindResponses];
+
 export type ResetPasswordData = {
     body: ResetPasswordRequest;
     path?: never;
@@ -1183,7 +1324,7 @@ export type LoginResponses = {
     200: ApiResponseTokenResponse;
 };
 
-export type LoginResponse = LoginResponses[keyof LoginResponses];
+export type LoginResponse2 = LoginResponses[keyof LoginResponses];
 
 export type ForgotPasswordData = {
     body: ForgotPasswordRequest;
@@ -1514,6 +1655,22 @@ export type ExportJsonResponses = {
 };
 
 export type ExportJsonResponse = ExportJsonResponses[keyof ExportJsonResponses];
+
+export type WechatBindingStatusData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/auth/wechat/binding-status';
+};
+
+export type WechatBindingStatusResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponseBindingStatus;
+};
+
+export type WechatBindingStatusResponse = WechatBindingStatusResponses[keyof WechatBindingStatusResponses];
 
 export type MeData = {
     body?: never;

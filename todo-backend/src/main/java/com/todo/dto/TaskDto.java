@@ -26,18 +26,18 @@ public class TaskDto {
         private String text;
 
         private Boolean done = false;
-
-        private LocalDate taskDate;  // 不传则默认今天
-
-        private Long animeId;          // 关联番剧 ID（可选）
-
+        private LocalDate taskDate;
+        private Long animeId;
         private Boolean isSports = false;
 
         @jakarta.validation.constraints.Min(0)
-        private Integer calories;      // 消耗卡路里（运动任务）
+        private Integer calories;
 
         @jakarta.validation.constraints.Min(0)
-        private Integer duration;      // 运动时长（分钟）
+        private Integer duration;
+
+        private LocalDateTime remindAt;
+        private Boolean reminderEnabled = false;
 
         @Valid
         private List<ImageRef> images;
@@ -54,11 +54,8 @@ public class TaskDto {
         private String text;
 
         private Boolean done;
-
         private LocalDate taskDate;
-
         private Long animeId;
-
         private Boolean isSports;
 
         @jakarta.validation.constraints.Min(0)
@@ -67,13 +64,16 @@ public class TaskDto {
         @jakarta.validation.constraints.Min(0)
         private Integer duration;
 
+        private LocalDateTime remindAt;
+        private Boolean reminderEnabled;
+
         @Valid
         private List<ImageRef> images;
 
         @Valid
         private List<LinkRef> links;
 
-        private List<Long> tagIds;     // null 表示不改，[] 表示清空
+        private List<Long> tagIds;
     }
 
     @Data
@@ -114,6 +114,9 @@ public class TaskDto {
         private Boolean isSports;
         private Integer calories;
         private Integer duration;
+        private LocalDateTime remindAt;
+        private LocalDateTime remindedAt;
+        private Boolean reminderEnabled;
         private List<ImageItem> images;
         private List<LinkItem> links;
         private List<TagDto.TagResponse> tags;
@@ -131,6 +134,9 @@ public class TaskDto {
                     .isSports(Boolean.TRUE.equals(t.getIsSports()))
                     .calories(t.getCalories())
                     .duration(t.getDuration())
+                    .remindAt(t.getRemindAt())
+                    .remindedAt(t.getRemindedAt())
+                    .reminderEnabled(Boolean.TRUE.equals(t.getReminderEnabled()))
                     .images(t.getImages().stream()
                             .sorted(Comparator.comparingInt(i -> i.getSortOrder() == null ? 0 : i.getSortOrder()))
                             .map(i -> new ImageItem(i.getId(), i.getUrl(), i.getFilename(), i.getSize()))
@@ -162,21 +168,19 @@ public class TaskDto {
         private String title;
     }
 
-    /** 从 Todo 界面更新关联番剧的请求体 */
-    @lombok.Data
+    @Data
     public static class LinkedAnimeUpdateRequest {
         @jakarta.validation.constraints.Min(0)
-        private Integer currentEp;   // null 表示不修改
+        private Integer currentEp;
 
         @jakarta.validation.constraints.Size(max = 500)
-        private String siteUrl;      // null 表示不修改
+        private String siteUrl;
     }
 
-    /** 任务卡片里展示的番剧摘要 */
-    @lombok.Data
-    @lombok.NoArgsConstructor
-    @lombok.AllArgsConstructor
-    @lombok.Builder
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
     public static class AnimeInfo {
         private Long id;
         private String name;
@@ -188,39 +192,35 @@ public class TaskDto {
         private String status;
     }
 
-    /** 当天统计：冰淇淋 + 卡路里 */
-    @lombok.Data
-    @lombok.NoArgsConstructor
-    @lombok.AllArgsConstructor
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
     public static class DayStats {
-        private java.time.LocalDate date;
-        private int totalIceCream;      // 所有已完成任务的冰淇淋总数
-        private int totalCalories;      // 所有已完成运动任务的卡路里总数
-        private int totalDuration;      // 所有已完成任务的总时长（分钟）
-        private long completedCount;    // 已完成任务数
+        private LocalDate date;
+        private int totalIceCream;
+        private int totalCalories;
+        private int totalDuration;
+        private long completedCount;
     }
 
-    @lombok.Data
-    @lombok.AllArgsConstructor
+    @Data
+    @AllArgsConstructor
     public static class PageResult {
-        private java.util.List<TaskResponse> items;
+        private List<TaskResponse> items;
         private long total;
         private int page;
         private int size;
         private int totalPages;
     }
 
-    /** 批量操作请求 */
     @Data
     public static class BulkActionRequest {
         @jakarta.validation.constraints.NotEmpty
         private List<Long> taskIds;
 
-        /** complete | uncomplete | delete | change-date | add-tag | remove-tag */
         @jakarta.validation.constraints.NotBlank
         private String action;
 
-        // 视 action 用：
         private LocalDate newDate;
         private Long tagId;
     }
@@ -232,16 +232,11 @@ public class TaskDto {
         private int affected;
     }
 
-    /** 复制到日期 */
     @Data
     public static class CopyRequest {
         @jakarta.validation.constraints.NotNull
         private LocalDate taskDate;
     }
-
-    // ══════════════════════════════════════════════════════
-    //  全文搜索（v3.8）
-    // ══════════════════════════════════════════════════════
 
     @Data
     @Builder
@@ -251,7 +246,7 @@ public class TaskDto {
         private List<TaskResponse> items;
         private long total;
         private String query;
-        private double maxRank;   // 最高相关性评分
+        private double maxRank;
     }
 
     @Data
@@ -261,7 +256,6 @@ public class TaskDto {
         private String q;
     }
 
-    /** 搜索请求（查询参数版） */
     @Data
     public static class SearchQuery {
         @NotBlank
@@ -275,5 +269,4 @@ public class TaskDto {
         @jakarta.validation.constraints.Max(100)
         private int size = 20;
     }
-
 }

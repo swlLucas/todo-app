@@ -6,6 +6,7 @@ import com.todo.config.RabbitMqConfig;
 import com.todo.entity.Notification;
 import com.todo.entity.UserWechatBinding;
 import com.todo.entity.UserWechatSubscription;
+import com.todo.mapper.TaskMapper;
 import com.todo.mapper.UserWechatBindingMapper;
 import com.todo.mapper.UserWechatSubscriptionMapper;
 import com.todo.service.NotificationService;
@@ -17,6 +18,8 @@ import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
 
@@ -25,12 +28,16 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class ReminderConsumer {
 
+    private static final DateTimeFormatter REMIND_TIME_FORMAT =
+            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
+
     private final NotificationService notificationService;
     private final SseService sseService;
     private final ObjectMapper objectMapper;
     private final WechatApiService wechatApiService;
     private final UserWechatBindingMapper wechatBindingMapper;
     private final UserWechatSubscriptionMapper wechatSubscriptionMapper;
+    private final TaskMapper taskMapper;
 
     @Value("${app.wechat.mp-reminder-template-id:}")
     private String mpReminderTemplateId;
@@ -38,42 +45,42 @@ public class ReminderConsumer {
     @RabbitListener(queues = RabbitMqConfig.QUEUE_REMINDER)
     public void consume(ReminderMessage msg) {
         try {
-            String title   = "今日任务提醒";
-            String content = String.format("你今天还有 %d 个任务未完成，加油！", msg.getUndoneCount());
+            boolean taskReminder = ReminderMessage.MODE_TASK.equals(msg.getMode());
+            String title = taskReminder ? "任务提醒" : "今日任务提醒";
+            String content = taskReminder
+                    ? "该处理任务了：" + safeTaskText(msg)
+                    : String.format("你今天还有 %d 个任务未完成，加油！", msg.getUndoneCount());
 
             Notification n = notificationService.save(
-                    msg.getUserId(), "task_reminder", title, content, null);
+                    msg.getUserId(), "TASK_REMINDER", title, content, msg.getTaskId());
 
             String payload = objectMapper.writeValueAsString(n);
             sseService.push(msg.getUserId(), "notification", payload);
-
-            // 公众号模板消息推送
             sendMpTemplateMessage(msg);
+
+            if (taskReminder && msg.getTaskId() != null) {
+                taskMapper.markReminderSent(msg.getTaskId(), LocalDateTime.now());
+            }
         } catch (Exception e) {
             log.error("reminder consume failed: {}", msg, e);
         }
     }
 
-    /**
-     * 向已绑定公众号且已订阅的用户发送模板消息。
-     */
     private void sendMpTemplateMessage(ReminderMessage msg) {
         if (mpReminderTemplateId == null || mpReminderTemplateId.isEmpty()) {
-            return; // 未配置模板 ID，跳过
+            return;
         }
 
         try {
-            // 查找用户的公众号绑定
             List<UserWechatBinding> bindings = wechatBindingMapper.selectList(
                     new LambdaQueryWrapper<UserWechatBinding>()
                             .eq(UserWechatBinding::getUserId, msg.getUserId())
                             .eq(UserWechatBinding::getAppType, "mp"));
 
             if (bindings.isEmpty()) {
-                return; // 未绑定公众号
+                return;
             }
 
-            // 检查用户是否订阅了该模板
             boolean subscribed = wechatSubscriptionMapper.selectCount(
                     new LambdaQueryWrapper<UserWechatSubscription>()
                             .eq(UserWechatSubscription::getUserId, msg.getUserId())
@@ -85,8 +92,9 @@ public class ReminderConsumer {
             }
 
             for (UserWechatBinding binding : bindings) {
-                if (binding.getOpenid() == null) continue;
-                sendReminderToUser(binding.getOpenid(), msg);
+                if (binding.getOpenid() != null) {
+                    sendReminderToUser(binding.getOpenid(), msg);
+                }
             }
         } catch (Exception e) {
             log.error("Failed to send MP template message for user {}", msg.getUserId(), e);
@@ -95,13 +103,30 @@ public class ReminderConsumer {
 
     private void sendReminderToUser(String openid, ReminderMessage msg) {
         Map<String, Object> data = Map.of(
-                "first",    Map.of("value", "任务提醒"),
-                "keyword1", Map.of("value", msg.getTaskDate() != null ? msg.getTaskDate() : "今天"),
-                "keyword2", Map.of("value", msg.getUndoneCount() + " 个未完成"),
-                "remark",   Map.of("value", "点击查看详情，继续完成任务吧！")
+                "first", Map.of("value", ReminderMessage.MODE_TASK.equals(msg.getMode()) ? "任务提醒" : "今日任务提醒"),
+                "keyword1", Map.of("value", reminderDateText(msg)),
+                "keyword2", Map.of("value", reminderContentText(msg)),
+                "remark", Map.of("value", "点击查看详情，继续完成任务吧。")
         );
 
-        // 点击消息跳转到 H5 首页
         wechatApiService.sendTemplateMessage(openid, mpReminderTemplateId, data, null);
+    }
+
+    private String reminderDateText(ReminderMessage msg) {
+        if (msg.getRemindAt() != null) {
+            return msg.getRemindAt().format(REMIND_TIME_FORMAT);
+        }
+        return msg.getTaskDate() != null ? msg.getTaskDate() : "今天";
+    }
+
+    private String reminderContentText(ReminderMessage msg) {
+        if (ReminderMessage.MODE_TASK.equals(msg.getMode())) {
+            return safeTaskText(msg);
+        }
+        return msg.getUndoneCount() + " 个未完成";
+    }
+
+    private String safeTaskText(ReminderMessage msg) {
+        return msg.getTaskText() == null || msg.getTaskText().isBlank() ? "待办任务" : msg.getTaskText();
     }
 }

@@ -85,6 +85,9 @@ export interface Task {
   isSports?: boolean
   calories?: number
   duration?: number
+  remindAt?: string
+  remindedAt?: string
+  reminderEnabled?: boolean
   images: ImageItem[]
   links: LinkItem[]
   tags?: Tag[]
@@ -114,6 +117,8 @@ export interface CreateTaskRequest {
   isSports?: boolean
   calories?: number
   duration?: number
+  remindAt?: string
+  reminderEnabled?: boolean
   images?: { url: string; filename?: string; size?: number }[]
   links?: { url: string; title?: string }[]
   tagIds?: number[]
@@ -126,6 +131,8 @@ export interface UpdateTaskRequest {
   isSports?: boolean
   calories?: number
   duration?: number
+  remindAt?: string
+  reminderEnabled?: boolean
   images?: { url: string; filename?: string; size?: number }[]
   links?: { url: string; title?: string }[]
   tagIds?: number[]   // null 表示不动，[] 表示清空，[1,2] 替换

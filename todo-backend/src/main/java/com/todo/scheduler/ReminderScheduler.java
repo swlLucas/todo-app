@@ -1,6 +1,7 @@
 package com.todo.scheduler;
 
 import com.todo.config.RabbitMqConfig;
+import com.todo.entity.Task;
 import com.todo.mapper.TaskMapper;
 import com.todo.mq.ReminderMessage;
 import lombok.RequiredArgsConstructor;
@@ -10,6 +11,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 
@@ -30,7 +32,21 @@ public class ReminderScheduler {
         for (Map<String, Object> row : rows) {
             Long userId = ((Number) row.get("userId")).longValue();
             int count   = ((Number) row.get("undoneCount")).intValue();
-            ReminderMessage msg = new ReminderMessage(userId, count, today);
+            ReminderMessage msg = ReminderMessage.daily(userId, count, today);
+            rabbitTemplate.convertAndSend(RabbitMqConfig.EXCHANGE, RabbitMqConfig.KEY_REMINDER, msg);
+        }
+    }
+
+    @Scheduled(cron = "0 * * * * *", zone = "Asia/Shanghai")
+    public void sendDueTaskReminders() {
+        LocalDateTime now = LocalDateTime.now();
+        List<Task> tasks = taskMapper.selectDueReminderTasks(now);
+        if (!tasks.isEmpty()) {
+            log.info("reminder scheduler: {} due task reminders", tasks.size());
+        }
+        for (Task task : tasks) {
+            ReminderMessage msg = ReminderMessage.task(
+                    task.getUserId(), task.getId(), task.getText(), task.getRemindAt());
             rabbitTemplate.convertAndSend(RabbitMqConfig.EXCHANGE, RabbitMqConfig.KEY_REMINDER, msg);
         }
     }

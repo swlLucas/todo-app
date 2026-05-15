@@ -100,6 +100,9 @@ public class TaskService {
                 .calories(req.getCalories())
                 .duration(req.getDuration())
                 .iceCream(calcIceCream(req.getDuration()))
+                .remindAt(req.getRemindAt())
+                .remindedAt(null)
+                .reminderEnabled(Boolean.TRUE.equals(req.getReminderEnabled()) && req.getRemindAt() != null)
                 .deleted(0)
                 .build();
         taskMapper.insert(task);
@@ -132,6 +135,15 @@ public class TaskService {
         if (req.getDuration() != null) {
             wrapper.set(Task::getDuration, req.getDuration());
             wrapper.set(Task::getIceCream, calcIceCream(req.getDuration()));
+        }
+        if (req.getReminderEnabled() != null) {
+            boolean enabled = Boolean.TRUE.equals(req.getReminderEnabled()) && req.getRemindAt() != null;
+            wrapper.set(Task::getReminderEnabled, enabled);
+            wrapper.set(Task::getRemindAt, enabled ? req.getRemindAt() : null);
+            wrapper.set(Task::getRemindedAt, null);
+        } else if (req.getRemindAt() != null) {
+            wrapper.set(Task::getRemindAt, req.getRemindAt());
+            wrapper.set(Task::getRemindedAt, null);
         }
         taskMapper.update(null, wrapper);
 
@@ -259,6 +271,9 @@ public class TaskService {
                 .calories(source.getCalories())
                 .duration(source.getDuration())
                 .iceCream(calcIceCream(source.getDuration()))
+                .remindAt(null)
+                .remindedAt(null)
+                .reminderEnabled(false)
                 .deleted(0)
                 .build();
         taskMapper.insert(copy);
