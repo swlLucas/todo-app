@@ -84,7 +84,7 @@ Pop-Location
 
 # ---- 2. 本地构建前端 ----
 Write-Host "===== [2/5] 本地构建前端 =====" -ForegroundColor Cyan
-Push-Location ../todo-vue
+Push-Location todo-vue
 npm run build
 if ($LASTEXITCODE -ne 0) { Pop-Location; exit 1 }
 Pop-Location
