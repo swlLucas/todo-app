@@ -95,6 +95,12 @@ public class AuthDto {
     }
 
     @Data
+    public static class AvatarUpdateRequest {
+        @NotBlank
+        private String avatarUrl;
+    }
+
+    @Data
     @NoArgsConstructor
     @AllArgsConstructor
     public static class ForgotPasswordResponse {

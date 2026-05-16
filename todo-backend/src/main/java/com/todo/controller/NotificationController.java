@@ -4,12 +4,10 @@ import com.todo.dto.ApiResponse;
 import com.todo.entity.Notification;
 import com.todo.security.SecurityUtils;
 import com.todo.service.NotificationService;
-import io.swagger.v3.oas.annotations.Hidden;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
-import java.util.Map;
 
 @RestController
 @RequestMapping("/notifications")
@@ -20,15 +18,13 @@ public class NotificationController {
 
     @GetMapping
     public ApiResponse<List<Notification>> list() {
-        Long userId = SecurityUtils.currentUserId();
-        return ApiResponse.success(notificationService.list(userId));
+        return ApiResponse.success(notificationService.list(SecurityUtils.currentUserId()));
     }
 
-    @Hidden  // Map 返回类型会导致 SpringDoc NPE
     @GetMapping("/unread-count")
-    public ApiResponse<Map<String, Long>> unreadCount() {
-        Long userId = SecurityUtils.currentUserId();
-        return ApiResponse.success(Map.of("count", notificationService.unreadCount(userId)));
+    public ApiResponse<UnreadCountResponse> unreadCount() {
+        return ApiResponse.success(new UnreadCountResponse(
+                notificationService.unreadCount(SecurityUtils.currentUserId())));
     }
 
     @PutMapping("/{id}/read")
@@ -42,4 +38,6 @@ public class NotificationController {
         notificationService.markAllRead(SecurityUtils.currentUserId());
         return ApiResponse.success(null);
     }
+
+    public record UnreadCountResponse(long count) {}
 }

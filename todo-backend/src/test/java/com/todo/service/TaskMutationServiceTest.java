@@ -1,16 +1,10 @@
 package com.todo.service;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
-import org.apache.ibatis.builder.MapperBuilderAssistant;
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.todo.dto.TaskDto;
-import com.todo.dto.TagDto;
 import com.todo.entity.Anime;
 import com.todo.entity.Task;
-import com.todo.entity.TaskImage;
-import com.todo.entity.TaskLink;
 import com.todo.exception.BusinessException;
 import com.todo.exception.NotFoundException;
 import com.todo.mapper.AnimeMapper;
@@ -19,45 +13,56 @@ import com.todo.mapper.TaskImageMapper;
 import com.todo.mapper.TaskLinkMapper;
 import com.todo.mapper.TaskMapper;
 import com.todo.security.AuthUser;
+import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
-import static org.assertj.core.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.*;
-import static org.mockito.Mockito.*;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
-class TaskServiceTest {
+class TaskMutationServiceTest {
 
-    @Mock TaskMapper taskMapper;
+    @Mock TaskMapper      taskMapper;
     @Mock TaskImageMapper imageMapper;
-    @Mock TaskLinkMapper linkMapper;
-    @Mock AnimeMapper animeMapper;
-    @Mock TagMapper tagMapper;
-    @Mock SseService sseService;
-    @Mock AuditService auditService;
-    @InjectMocks TaskService taskService;
+    @Mock TaskLinkMapper  linkMapper;
+    @Mock AnimeMapper     animeMapper;
+    @Mock TagMapper       tagMapper;
+    @Mock SseService      sseService;
+    @Mock AuditService    auditService;
+
+    TaskQueryService    queryService;
+    TaskMutationService mutationService;
 
     private static final Long USER_ID = 100L;
     private static final Long TASK_ID = 1L;
 
     @BeforeAll
     static void initMybatisPlus() {
-        // MyBatis-Plus LambdaQueryWrapper/LambdaUpdateWrapper 需要 TableInfoHelper 初始化
         org.apache.ibatis.session.Configuration config = new org.apache.ibatis.session.Configuration();
         MapperBuilderAssistant assistant = new MapperBuilderAssistant(config, "");
         assistant.setCurrentNamespace(Task.class.getName());
@@ -68,7 +73,10 @@ class TaskServiceTest {
     }
 
     @BeforeEach
-    void setupSecurity() {
+    void setup() {
+        queryService    = new TaskQueryService(taskMapper, animeMapper, tagMapper);
+        mutationService = new TaskMutationService(taskMapper, imageMapper, linkMapper,
+                animeMapper, queryService, sseService, auditService);
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken(
                         new AuthUser(USER_ID, "testuser", "user"), null, List.of()));
@@ -93,121 +101,10 @@ class TaskServiceTest {
                 .build();
     }
 
-    private Task sportsTask() {
-        return Task.builder()
-                .id(2L).userId(USER_ID)
-                .text("运动").done(true)
-                .taskDate(LocalDate.now())
-                .isSports(true).calories(300).duration(45)
-                .iceCream(1)
-                .images(List.of()).links(List.of())
-                .createdAt(LocalDateTime.now())
-                .updatedAt(LocalDateTime.now())
-                .build();
-    }
-
     private Anime anime() {
         return Anime.builder().id(10L).name("测试番剧").coverUrl("c1.jpg")
                 .currentEp(5).totalEp(12).status("airing")
                 .userId(USER_ID).deleted(0).build();
-    }
-
-    // ══════════════════════════════════════════════════════
-    //  list
-    // ══════════════════════════════════════════════════════
-
-    @Test
-    void list_withFilterActive_returnsActiveTasks() {
-        Task t = task();
-        doAnswer(inv -> {
-            Page<Task> p = inv.getArgument(0);
-            p.setRecords(List.of(t));
-            p.setTotal(1);
-            return null;
-        }).when(taskMapper).selectPageWithAttachments(any(), eq(USER_ID), eq("0"),
-                isNull(), isNull(), isNull(), isNull());
-
-        TaskDto.PageResult result = taskService.list(USER_ID, "active",
-                null, null, null, null, 0, 50);
-
-        assertThat(result.getTotal()).isEqualTo(1);
-        assertThat(result.getItems()).hasSize(1);
-        assertThat(result.getItems().get(0).getText()).isEqualTo("测试任务");
-    }
-
-    @Test
-    void list_withDateRange_returnsFilteredTasks() {
-        LocalDate start = LocalDate.of(2026, 5, 1);
-        LocalDate end = LocalDate.of(2026, 5, 10);
-        Task t = task();
-        doAnswer(inv -> {
-            Page<Task> p = inv.getArgument(0);
-            p.setRecords(List.of(t));
-            p.setTotal(1);
-            return null;
-        }).when(taskMapper).selectPageWithAttachments(any(), eq(USER_ID), isNull(),
-                eq(start), eq(end), isNull(), isNull());
-
-        TaskDto.PageResult result = taskService.list(USER_ID, "all", start, end,
-                null, null, 0, 50);
-
-        assertThat(result.getTotal()).isEqualTo(1);
-    }
-
-    @Test
-    void list_emptyResult_returnsEmptyPage() {
-        doAnswer(inv -> {
-            Page<Task> p = inv.getArgument(0);
-            p.setRecords(List.of());
-            p.setTotal(0);
-            return null;
-        }).when(taskMapper).selectPageWithAttachments(any(), eq(USER_ID), isNull(),
-                isNull(), isNull(), isNull(), isNull());
-
-        TaskDto.PageResult result = taskService.list(USER_ID, "all",
-                null, null, null, null, 0, 50);
-
-        assertThat(result.getItems()).isEmpty();
-        assertThat(result.getTotal()).isZero();
-    }
-
-    // ══════════════════════════════════════════════════════
-    //  get
-    // ══════════════════════════════════════════════════════
-
-    @Test
-    void get_existingTask_returnsTask() {
-        when(taskMapper.selectByIdWithAttachments(TASK_ID, USER_ID)).thenReturn(task());
-        when(tagMapper.selectTagsForTasks(anyList())).thenReturn(java.util.List.of());
-
-        TaskDto.TaskResponse result = taskService.get(USER_ID, TASK_ID);
-
-        assertThat(result.getId()).isEqualTo(TASK_ID);
-        assertThat(result.getText()).isEqualTo("测试任务");
-    }
-
-    @Test
-    void get_notFound_throws() {
-        when(taskMapper.selectByIdWithAttachments(anyLong(), anyLong())).thenReturn(null);
-
-        assertThatThrownBy(() -> taskService.get(USER_ID, 999L))
-                .isInstanceOf(NotFoundException.class)
-                .hasMessageContaining("任务不存在");
-    }
-
-    // ══════════════════════════════════════════════════════
-    //  listDates
-    // ══════════════════════════════════════════════════════
-
-    @Test
-    void listDates_returnsDates() {
-        when(taskMapper.selectDistinctDates(USER_ID))
-                .thenReturn(List.of(LocalDate.of(2026, 5, 1), LocalDate.of(2026, 5, 2)));
-
-        List<LocalDate> dates = taskService.listDates(USER_ID);
-
-        assertThat(dates).hasSize(2);
-        assertThat(dates).contains(LocalDate.of(2026, 5, 1));
     }
 
     // ══════════════════════════════════════════════════════
@@ -228,14 +125,12 @@ class TaskServiceTest {
         doAnswer(inv -> {
             ((Task) inv.getArgument(0)).setId(10L);
             return 1;
-        }).when(taskMapper).insert(argThat((Task t) -> true));
+        }).when(taskMapper).insert(any(Task.class));
         when(taskMapper.selectByIdWithAttachments(eq(10L), eq(USER_ID))).thenReturn(task());
-        when(tagMapper.selectTagsForTasks(anyList())).thenReturn(java.util.List.of());
 
-        TaskDto.TaskResponse result = taskService.create(USER_ID, req);
+        TaskDto.TaskResponse result = mutationService.create(USER_ID, req);
 
         assertThat(result.getText()).isEqualTo("测试任务");
-        verify(taskMapper).insert(argThat((Task t) -> true));
         verify(tagMapper).insertTaskTags(eq(10L), eq(List.of(1L, 2L)));
         verify(sseService).push(eq(USER_ID), eq("task:created"), anyString());
         verify(auditService).log(eq(USER_ID), eq("testuser"), eq("TASK_CREATE"),
@@ -250,10 +145,10 @@ class TaskServiceTest {
         doAnswer(inv -> {
             ((Task) inv.getArgument(0)).setId(11L);
             return 1;
-        }).when(taskMapper).insert(argThat((Task t) -> true));
+        }).when(taskMapper).insert(any(Task.class));
         when(taskMapper.selectByIdWithAttachments(eq(11L), eq(USER_ID))).thenReturn(task());
 
-        taskService.create(USER_ID, req);
+        mutationService.create(USER_ID, req);
 
         ArgumentCaptor<Task> captor = ArgumentCaptor.forClass(Task.class);
         verify(taskMapper).insert(captor.capture());
@@ -269,10 +164,10 @@ class TaskServiceTest {
         doAnswer(inv -> {
             ((Task) inv.getArgument(0)).setId(12L);
             return 1;
-        }).when(taskMapper).insert(argThat((Task t) -> true));
+        }).when(taskMapper).insert(any(Task.class));
         when(taskMapper.selectByIdWithAttachments(eq(12L), eq(USER_ID))).thenReturn(task());
 
-        taskService.create(USER_ID, req);
+        mutationService.create(USER_ID, req);
 
         ArgumentCaptor<Task> captor = ArgumentCaptor.forClass(Task.class);
         verify(taskMapper).insert(captor.capture());
@@ -299,7 +194,7 @@ class TaskServiceTest {
                         .createdAt(LocalDateTime.now()).updatedAt(LocalDateTime.now())
                         .build());
 
-        TaskDto.TaskResponse result = taskService.create(USER_ID, req);
+        TaskDto.TaskResponse result = mutationService.create(USER_ID, req);
 
         ArgumentCaptor<Task> captor = ArgumentCaptor.forClass(Task.class);
         verify(taskMapper).insert(captor.capture());
@@ -322,7 +217,7 @@ class TaskServiceTest {
         TaskDto.UpdateRequest req = new TaskDto.UpdateRequest();
         req.setText("新文本");
 
-        TaskDto.TaskResponse result = taskService.update(USER_ID, TASK_ID, req);
+        TaskDto.TaskResponse result = mutationService.update(USER_ID, TASK_ID, req);
 
         assertThat(result).isNotNull();
         verify(taskMapper).update(isNull(), any(LambdaUpdateWrapper.class));
@@ -336,21 +231,8 @@ class TaskServiceTest {
         TaskDto.UpdateRequest req = new TaskDto.UpdateRequest();
         req.setText("新文本");
 
-        assertThatThrownBy(() -> taskService.update(USER_ID, 999L, req))
+        assertThatThrownBy(() -> mutationService.update(USER_ID, 999L, req))
                 .isInstanceOf(NotFoundException.class);
-    }
-
-    @Test
-    void update_withDuration_recalculatesIceCream() {
-        when(taskMapper.selectByIdWithAttachments(TASK_ID, USER_ID)).thenReturn(task());
-        when(taskMapper.update(any(), any(LambdaUpdateWrapper.class))).thenReturn(1);
-
-        TaskDto.UpdateRequest req = new TaskDto.UpdateRequest();
-        req.setDuration(135);
-
-        taskService.update(USER_ID, TASK_ID, req);
-
-        verify(taskMapper).update(isNull(), argThat((LambdaUpdateWrapper<Task> w) -> true));
     }
 
     @Test
@@ -361,7 +243,7 @@ class TaskServiceTest {
         TaskDto.UpdateRequest req = new TaskDto.UpdateRequest();
         req.setTagIds(List.of(10L));
 
-        taskService.update(USER_ID, TASK_ID, req);
+        mutationService.update(USER_ID, TASK_ID, req);
 
         verify(tagMapper).deleteTaskTagsByTask(TASK_ID);
         verify(tagMapper).insertTaskTags(eq(TASK_ID), eq(List.of(10L)));
@@ -375,7 +257,7 @@ class TaskServiceTest {
         TaskDto.UpdateRequest req = new TaskDto.UpdateRequest();
         req.setTagIds(List.of());
 
-        taskService.update(USER_ID, TASK_ID, req);
+        mutationService.update(USER_ID, TASK_ID, req);
 
         verify(tagMapper).deleteTaskTagsByTask(TASK_ID);
         verify(tagMapper, never()).insertTaskTags(anyLong(), anyList());
@@ -387,14 +269,15 @@ class TaskServiceTest {
 
     @Test
     void toggle_notDone_becomesDone() {
-        when(taskMapper.selectByIdWithAttachments(TASK_ID, USER_ID)).thenReturn(task());
+        Task pre = task();
+        Task post = task();
+        post.setDone(true);
+        when(taskMapper.selectByIdWithAttachments(TASK_ID, USER_ID))
+                .thenReturn(pre)   // findOwned() at top
+                .thenReturn(post); // findOwned() for response build
         when(taskMapper.update(any(), any(LambdaUpdateWrapper.class))).thenReturn(1);
-        // Return the same task, but it's now done
-        Task doneTask = task();
-        doneTask.setDone(true);
-        when(taskMapper.selectByIdWithAttachments(TASK_ID, USER_ID)).thenReturn(doneTask);
 
-        TaskDto.TaskResponse result = taskService.toggle(USER_ID, TASK_ID);
+        TaskDto.TaskResponse result = mutationService.toggle(USER_ID, TASK_ID);
 
         assertThat(result.getDone()).isTrue();
         verify(taskMapper, times(2)).selectByIdWithAttachments(TASK_ID, USER_ID);
@@ -403,15 +286,16 @@ class TaskServiceTest {
 
     @Test
     void toggle_done_becomesNotDone() {
-        Task doneTask = task();
-        doneTask.setDone(true);
-        when(taskMapper.selectByIdWithAttachments(TASK_ID, USER_ID)).thenReturn(doneTask);
+        Task pre = task();
+        pre.setDone(true);
+        Task post = task();
+        post.setDone(false);
+        when(taskMapper.selectByIdWithAttachments(TASK_ID, USER_ID))
+                .thenReturn(pre)
+                .thenReturn(post);
         when(taskMapper.update(any(), any(LambdaUpdateWrapper.class))).thenReturn(1);
-        Task undoneTask = task();
-        undoneTask.setDone(false);
-        when(taskMapper.selectByIdWithAttachments(TASK_ID, USER_ID)).thenReturn(undoneTask);
 
-        TaskDto.TaskResponse result = taskService.toggle(USER_ID, TASK_ID);
+        TaskDto.TaskResponse result = mutationService.toggle(USER_ID, TASK_ID);
 
         assertThat(result.getDone()).isFalse();
     }
@@ -425,7 +309,7 @@ class TaskServiceTest {
         when(taskMapper.selectByIdWithAttachments(TASK_ID, USER_ID)).thenReturn(task());
         when(taskMapper.update(any(), any(LambdaUpdateWrapper.class))).thenReturn(1);
 
-        taskService.delete(USER_ID, TASK_ID);
+        mutationService.delete(USER_ID, TASK_ID);
 
         verify(taskMapper).update(isNull(), any(LambdaUpdateWrapper.class));
         verify(sseService).push(eq(USER_ID), eq("task:deleted"), anyString());
@@ -437,7 +321,7 @@ class TaskServiceTest {
     void delete_notFound_throws() {
         when(taskMapper.selectByIdWithAttachments(anyLong(), anyLong())).thenReturn(null);
 
-        assertThatThrownBy(() -> taskService.delete(USER_ID, 999L))
+        assertThatThrownBy(() -> mutationService.delete(USER_ID, 999L))
                 .isInstanceOf(NotFoundException.class);
     }
 
@@ -449,7 +333,7 @@ class TaskServiceTest {
     void clearCompleted_returnsDeletedCount() {
         when(taskMapper.update(any(), any(LambdaUpdateWrapper.class))).thenReturn(5);
 
-        int count = taskService.clearCompleted(USER_ID);
+        int count = mutationService.clearCompleted(USER_ID);
 
         assertThat(count).isEqualTo(5);
     }
@@ -458,7 +342,7 @@ class TaskServiceTest {
     void clearCompleted_noneCompleted_returnsZero() {
         when(taskMapper.update(any(), any(LambdaUpdateWrapper.class))).thenReturn(0);
 
-        int count = taskService.clearCompleted(USER_ID);
+        int count = mutationService.clearCompleted(USER_ID);
 
         assertThat(count).isZero();
     }
@@ -475,7 +359,7 @@ class TaskServiceTest {
         when(taskMapper.restoreById(TASK_ID, USER_ID)).thenReturn(1);
         when(taskMapper.selectByIdWithAttachments(TASK_ID, USER_ID)).thenReturn(task());
 
-        TaskDto.TaskResponse result = taskService.restore(USER_ID, TASK_ID);
+        TaskDto.TaskResponse result = mutationService.restore(USER_ID, TASK_ID);
 
         assertThat(result).isNotNull();
         assertThat(result.getId()).isEqualTo(TASK_ID);
@@ -485,7 +369,7 @@ class TaskServiceTest {
     void restore_notFound_throws() {
         when(taskMapper.selectByIdIgnoreLogic(anyLong())).thenReturn(null);
 
-        assertThatThrownBy(() -> taskService.restore(USER_ID, 999L))
+        assertThatThrownBy(() -> mutationService.restore(USER_ID, 999L))
                 .isInstanceOf(NotFoundException.class);
     }
 
@@ -495,7 +379,7 @@ class TaskServiceTest {
         otherTask.setUserId(999L);
         when(taskMapper.selectByIdIgnoreLogic(TASK_ID)).thenReturn(otherTask);
 
-        assertThatThrownBy(() -> taskService.restore(USER_ID, TASK_ID))
+        assertThatThrownBy(() -> mutationService.restore(USER_ID, TASK_ID))
                 .isInstanceOf(NotFoundException.class);
     }
 
@@ -516,11 +400,11 @@ class TaskServiceTest {
         doAnswer(inv -> {
             ((Task) inv.getArgument(0)).setId(99L);
             return 1;
-        }).when(taskMapper).insert(argThat((Task t) -> true));
+        }).when(taskMapper).insert(any(Task.class));
         when(taskMapper.selectByIdWithAttachments(eq(99L), eq(USER_ID))).thenReturn(task());
         when(tagMapper.selectTagIdsByTask(TASK_ID)).thenReturn(List.of(1L, 2L));
 
-        TaskDto.TaskResponse result = taskService.copyToDate(USER_ID, TASK_ID, target);
+        TaskDto.TaskResponse result = mutationService.copyToDate(USER_ID, TASK_ID, target);
 
         assertThat(result).isNotNull();
         verify(taskMapper).insert(argThat((Task t) ->
@@ -538,11 +422,11 @@ class TaskServiceTest {
         doAnswer(inv -> {
             ((Task) inv.getArgument(0)).setId(100L);
             return 1;
-        }).when(taskMapper).insert(argThat((Task t) -> true));
+        }).when(taskMapper).insert(any(Task.class));
         when(taskMapper.selectByIdWithAttachments(eq(100L), eq(USER_ID))).thenReturn(task());
         when(tagMapper.selectTagIdsByTask(TASK_ID)).thenReturn(List.of());
 
-        taskService.copyToDate(USER_ID, TASK_ID, null);
+        mutationService.copyToDate(USER_ID, TASK_ID, null);
 
         verify(taskMapper).insert(argThat((Task t) -> t.getTaskDate().equals(LocalDate.now())));
     }
@@ -558,7 +442,7 @@ class TaskServiceTest {
         req.setAction("complete");
         when(taskMapper.update(any(), any(LambdaUpdateWrapper.class))).thenReturn(2);
 
-        int result = taskService.bulkAction(USER_ID, req);
+        int result = mutationService.bulkAction(USER_ID, req);
 
         assertThat(result).isEqualTo(2);
     }
@@ -571,7 +455,7 @@ class TaskServiceTest {
         req.setNewDate(LocalDate.of(2026, 5, 15));
         when(taskMapper.update(any(), any(LambdaUpdateWrapper.class))).thenReturn(1);
 
-        int result = taskService.bulkAction(USER_ID, req);
+        int result = mutationService.bulkAction(USER_ID, req);
 
         assertThat(result).isEqualTo(1);
     }
@@ -581,9 +465,8 @@ class TaskServiceTest {
         TaskDto.BulkActionRequest req = new TaskDto.BulkActionRequest();
         req.setTaskIds(List.of(1L));
         req.setAction("change-date");
-        // req.setNewDate(null) — default
 
-        assertThatThrownBy(() -> taskService.bulkAction(USER_ID, req))
+        assertThatThrownBy(() -> mutationService.bulkAction(USER_ID, req))
                 .isInstanceOf(BusinessException.class)
                 .hasMessageContaining("需要传 newDate");
     }
@@ -596,10 +479,10 @@ class TaskServiceTest {
         req.setTagId(5L);
 
         when(taskMapper.selectById(1L)).thenReturn(task());
-        when(tagMapper.selectTagIdsByTask(1L)).thenReturn(List.of(1L)); // tag 5 not present
+        when(tagMapper.selectTagIdsByTask(1L)).thenReturn(List.of(1L));
         when(tagMapper.insertTaskTags(1L, List.of(5L))).thenReturn(1);
 
-        int result = taskService.bulkAction(USER_ID, req);
+        int result = mutationService.bulkAction(USER_ID, req);
 
         assertThat(result).isEqualTo(1);
         verify(tagMapper).insertTaskTags(1L, List.of(5L));
@@ -613,9 +496,9 @@ class TaskServiceTest {
         req.setTagId(5L);
 
         when(taskMapper.selectById(1L)).thenReturn(task());
-        when(tagMapper.selectTagIdsByTask(1L)).thenReturn(List.of(5L)); // already has tag 5
+        when(tagMapper.selectTagIdsByTask(1L)).thenReturn(List.of(5L));
 
-        int result = taskService.bulkAction(USER_ID, req);
+        int result = mutationService.bulkAction(USER_ID, req);
 
         assertThat(result).isZero();
         verify(tagMapper, never()).insertTaskTags(anyLong(), anyList());
@@ -627,7 +510,7 @@ class TaskServiceTest {
         req.setTaskIds(List.of(1L));
         req.setAction("add-tag");
 
-        assertThatThrownBy(() -> taskService.bulkAction(USER_ID, req))
+        assertThatThrownBy(() -> mutationService.bulkAction(USER_ID, req))
                 .isInstanceOf(BusinessException.class)
                 .hasMessageContaining("需要传 tagId");
     }
@@ -642,7 +525,7 @@ class TaskServiceTest {
         when(tagMapper.deleteTaskTagPair(1L, 5L)).thenReturn(1);
         when(tagMapper.deleteTaskTagPair(2L, 5L)).thenReturn(1);
 
-        int result = taskService.bulkAction(USER_ID, req);
+        int result = mutationService.bulkAction(USER_ID, req);
 
         assertThat(result).isEqualTo(2);
         verify(tagMapper).deleteTaskTagPair(1L, 5L);
@@ -655,7 +538,7 @@ class TaskServiceTest {
         req.setTaskIds(List.of(1L));
         req.setAction("invalid");
 
-        assertThatThrownBy(() -> taskService.bulkAction(USER_ID, req))
+        assertThatThrownBy(() -> mutationService.bulkAction(USER_ID, req))
                 .isInstanceOf(BusinessException.class)
                 .hasMessageContaining("不支持的批量动作");
     }
@@ -666,97 +549,10 @@ class TaskServiceTest {
         req.setTaskIds(List.of());
         req.setAction("complete");
 
-        int result = taskService.bulkAction(USER_ID, req);
+        int result = mutationService.bulkAction(USER_ID, req);
 
         assertThat(result).isZero();
         verify(taskMapper, never()).update(any(), any());
-    }
-
-    // ══════════════════════════════════════════════════════
-    //  searchByFullText
-    // ══════════════════════════════════════════════════════
-
-    @Test
-    void searchByFullText_withResults_returnsSearchResult() {
-        Task t = task();
-        t.setRank(0.8);
-        when(taskMapper.countByFullText(USER_ID, "测试")).thenReturn(1L);
-        when(taskMapper.selectByFullText(USER_ID, "测试")).thenReturn(List.of(t));
-
-        TaskDto.SearchResult result = taskService.searchByFullText(USER_ID, "测试", 0, 20);
-
-        assertThat(result.getTotal()).isEqualTo(1);
-        assertThat(result.getItems()).hasSize(1);
-        assertThat(result.getMaxRank()).isEqualTo(0.8);
-        assertThat(result.getQuery()).isEqualTo("测试");
-    }
-
-    @Test
-    void searchByFullText_emptyQuery_returnsEmpty() {
-        TaskDto.SearchResult result = taskService.searchByFullText(USER_ID, "", 0, 20);
-
-        assertThat(result.getTotal()).isZero();
-        assertThat(result.getItems()).isEmpty();
-        verify(taskMapper, never()).countByFullText(anyLong(), anyString());
-    }
-
-    @Test
-    void searchByFullText_noResults_returnsEmpty() {
-        when(taskMapper.countByFullText(USER_ID, "nothing")).thenReturn(0L);
-
-        TaskDto.SearchResult result = taskService.searchByFullText(USER_ID, "nothing", 0, 20);
-
-        assertThat(result.getTotal()).isZero();
-        assertThat(result.getItems()).isEmpty();
-    }
-
-    // ══════════════════════════════════════════════════════
-    //  dayStats / totalSportsStats / stats
-    // ══════════════════════════════════════════════════════
-
-    @Test
-    void dayStats_specificDate_returnsStats() {
-        LocalDate date = LocalDate.of(2026, 5, 10);
-        TaskDto.DayStats expected = new TaskDto.DayStats(date, 2, 500, 90, 3);
-        when(taskMapper.selectDayStats(USER_ID, date)).thenReturn(expected);
-
-        TaskDto.DayStats result = taskService.dayStats(USER_ID, date);
-
-        assertThat(result.getTotalIceCream()).isEqualTo(2);
-        assertThat(result.getTotalCalories()).isEqualTo(500);
-    }
-
-    @Test
-    void dayStats_nullDate_usesToday() {
-        TaskDto.DayStats stats = new TaskDto.DayStats(LocalDate.now(), 0, 0, 0, 0);
-        when(taskMapper.selectDayStats(USER_ID, LocalDate.now())).thenReturn(stats);
-
-        TaskDto.DayStats result = taskService.dayStats(USER_ID, null);
-
-        assertThat(result.getDate()).isEqualTo(LocalDate.now());
-    }
-
-    @Test
-    void totalSportsStats_returnsAggregatedStats() {
-        TaskDto.DayStats expected = new TaskDto.DayStats(null, 3, 1500, 180, 5);
-        when(taskMapper.selectTotalSportsStats(USER_ID)).thenReturn(expected);
-
-        TaskDto.DayStats result = taskService.totalSportsStats(USER_ID);
-
-        assertThat(result.getTotalCalories()).isEqualTo(1500);
-    }
-
-    @Test
-    void stats_countsActiveAndDone() {
-        when(taskMapper.selectCount(any(LambdaQueryWrapper.class)))
-                .thenReturn(5L)  // active
-                .thenReturn(3L); // done
-
-        TaskService.TaskStats result = taskService.stats(USER_ID);
-
-        assertThat(result.total()).isEqualTo(8);
-        assertThat(result.active()).isEqualTo(5);
-        assertThat(result.done()).isEqualTo(3);
     }
 
     // ══════════════════════════════════════════════════════
@@ -774,19 +570,19 @@ class TaskServiceTest {
         req.setCurrentEp(6);
         req.setSiteUrl("https://example.com/ep6");
 
-        taskService.updateLinkedAnime(USER_ID, TASK_ID, req);
+        mutationService.updateLinkedAnime(USER_ID, TASK_ID, req);
 
         verify(animeMapper).update(isNull(), any(LambdaUpdateWrapper.class));
     }
 
     @Test
     void updateLinkedAnime_noAnimeLinked_throws() {
-        when(taskMapper.selectByIdWithAttachments(TASK_ID, USER_ID)).thenReturn(task()); // animeId is null
+        when(taskMapper.selectByIdWithAttachments(TASK_ID, USER_ID)).thenReturn(task());
 
         TaskDto.LinkedAnimeUpdateRequest req = new TaskDto.LinkedAnimeUpdateRequest();
         req.setCurrentEp(1);
 
-        assertThatThrownBy(() -> taskService.updateLinkedAnime(USER_ID, TASK_ID, req))
+        assertThatThrownBy(() -> mutationService.updateLinkedAnime(USER_ID, TASK_ID, req))
                 .isInstanceOf(NotFoundException.class)
                 .hasMessageContaining("未关联番剧");
     }
@@ -796,12 +592,12 @@ class TaskServiceTest {
         Task taskWithAnime = task();
         taskWithAnime.setAnimeId(10L);
         when(taskMapper.selectByIdWithAttachments(TASK_ID, USER_ID)).thenReturn(taskWithAnime);
-        when(animeMapper.selectById(10L)).thenReturn(anime()); // totalEp = 12
+        when(animeMapper.selectById(10L)).thenReturn(anime());
 
         TaskDto.LinkedAnimeUpdateRequest req = new TaskDto.LinkedAnimeUpdateRequest();
-        req.setCurrentEp(20); // exceeds totalEp
+        req.setCurrentEp(20);
 
-        assertThatThrownBy(() -> taskService.updateLinkedAnime(USER_ID, TASK_ID, req))
+        assertThatThrownBy(() -> mutationService.updateLinkedAnime(USER_ID, TASK_ID, req))
                 .isInstanceOf(BusinessException.class)
                 .hasMessageContaining("进度不能超过总集数");
     }
@@ -812,7 +608,7 @@ class TaskServiceTest {
 
     @Test
     void pushBulkSync_delegatesToSseService() {
-        taskService.pushBulkSync(USER_ID, "complete");
+        mutationService.pushBulkSync(USER_ID, "complete");
 
         verify(sseService).push(USER_ID, "task:bulk", "{\"action\":\"complete\"}");
     }

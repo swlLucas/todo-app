@@ -6,13 +6,10 @@ import com.todo.dto.WechatDto;
 import com.todo.dto.WechatMpDto;
 import com.todo.security.SecurityUtils;
 import com.todo.service.AuthService;
-import io.swagger.v3.oas.annotations.Hidden;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
-
-import java.util.Map;
 
 @RestController
 @RequestMapping("/auth")
@@ -51,11 +48,10 @@ public class AuthController {
         return ApiResponse.success(new AuthDto.UserInfo(u.getId(), u.getUsername(), null, null, u.getRole()));
     }
 
-    @Hidden
     @PatchMapping("/avatar")
-    public ApiResponse<AuthDto.UserInfo> updateAvatar(@RequestBody Map<String, String> body) {
+    public ApiResponse<AuthDto.UserInfo> updateAvatar(@RequestBody AuthDto.AvatarUpdateRequest req) {
         return ApiResponse.success("头像已更新",
-                authService.updateAvatar(SecurityUtils.currentUserId(), body.get("avatarUrl")));
+                authService.updateAvatar(SecurityUtils.currentUserId(), req.getAvatarUrl()));
     }
 
     @PostMapping("/forgot-password")

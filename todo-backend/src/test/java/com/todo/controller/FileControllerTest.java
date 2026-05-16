@@ -133,14 +133,13 @@ class FileControllerTest {
     @Test
     @WithMockUser(roles = "USER")
     void presign_nullUrl_returnsNull() throws Exception {
-        // When the body has a null url, the controller's Map.of("url", null) will throw NPE.
-        // This is a known limitation — always pass a url key in practice.
         when(fileStorageService.generatePresignedUrl(null)).thenReturn(null);
 
         mockMvc.perform(post("/files/presign")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"url\":null}"))
-                .andExpect(status().is5xxServerError());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.url").doesNotExist());
     }
 
     // ══════════════════════════════════════════════════════

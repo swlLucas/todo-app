@@ -7,7 +7,6 @@ import com.todo.dto.TaskDto;
 import com.todo.entity.Anime;
 import com.todo.exception.NotFoundException;
 import com.todo.mapper.AnimeMapper;
-import com.todo.service.TaskService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,8 +19,8 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class AnimeService {
 
-    private final AnimeMapper animeMapper;
-    private final TaskService  taskService;
+    private final AnimeMapper        animeMapper;
+    private final TaskMutationService taskService;
 
     /** 查询全部，按星期分组返回 */
     public Map<Integer, List<AnimeDto.AnimeResponse>> listGroupedByWeekday(Long userId) {

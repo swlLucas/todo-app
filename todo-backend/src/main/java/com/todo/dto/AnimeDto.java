@@ -85,4 +85,17 @@ public class AnimeDto {
         private boolean autoArchived;   // 是否触发"看完归档"
     }
 
+    @Data
+    public static class ProgressUpdateRequest {
+        @Min(0)
+        private Integer currentEp;
+    }
+
+    @Data
+    @AllArgsConstructor
+    @NoArgsConstructor
+    public static class GroupedByWeekday {
+        private java.util.Map<Integer, java.util.List<AnimeResponse>> groups;
+    }
+
 }

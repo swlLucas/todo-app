@@ -44,6 +44,15 @@ spring:
           min-idle: 2           # 保持 2 个最小空闲连接
           max-wait: 3000ms
 
+  mail:
+    host: ${MAIL_HOST:}
+    port: ${MAIL_PORT:465}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail.smtp.auth: true
+      mail.smtp.ssl.enable: true
+
   servlet:
     multipart:
       max-file-size: 10MB
@@ -63,6 +72,10 @@ mybatis-plus:
 
 app:
   frontend-base-url: ${FRONTEND_BASE_URL:http://localhost:5173}
+  mail:
+    enabled: ${MAIL_ENABLED:false}
+    from: ${MAIL_FROM:}
+    from-name: ${MAIL_FROM_NAME:Todo App}
   oss:
     endpoint: https://s3.cn-east-1.qiniucs.com
     access-key: ${OSS_ACCESS_KEY:}        # dev 默认空，本地不上传图片可不设

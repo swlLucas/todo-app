@@ -8,8 +8,29 @@
 ## [Unreleased]
 
 ### Added
+
 ### Changed
+
 ### Fixed
+
+## [4.3.0] — 2026-05-16
+
+### Added
+- 邮件服务 `MailService` — 基于 `spring-boot-starter-mail`，发送 HTML 格式密码重置邮件（兼容 163/QQ/Gmail SMTP）
+- `app.mail.enabled` 开关：`false`（默认）保持开发模式行为，`true` 时通过 SMTP 发送邮件
+- `.env` / `.env.example` 新增 `MAIL_ENABLED / MAIL_HOST / MAIL_PORT / MAIL_USERNAME / MAIL_PASSWORD / MAIL_FROM / MAIL_FROM_NAME` 配置项
+- `AdminDto` 抽离 — Admin 相关请求/响应 DTO 从 `AdminController` 内部类提升为独立 DTO 文件
+- `TaskDto.TaskStats` record — 任务统计数据从 `TaskService` 内部类迁出，加入 DTO 体系便于 SpringDoc 暴露
+
+### Changed
+- `spring-dotenv` 依赖（v4.0.0）+ `spring-boot-maven-plugin` 配置 `workingDirectory` 为项目根目录，`mvn spring-boot:run` 无需手动 `export` 环境变量
+- `AuthService.forgotPassword()`：生产环境（`MAIL_ENABLED=true`）调用 `MailService` 发送邮件，响应不再返回 `resetUrl`；开发环境保持原有行为（链接写日志 + 响应返回）
+- **`TaskService` 拆分** — 582 行的服务类按职责拆为 `TaskQueryService`（list/get/stats/search 等只读查询）+ `TaskMutationService`（create/update/toggle/delete/bulk 等写操作），降低单文件复杂度
+- **Controller 改用强类型 DTO** — `FileController.presign` / `AnimeController` / `AuthController` / `NotificationController` 等接口的 `Map<String, ?>` 响应改为具名 DTO/record，去除 `@Hidden` 兜底，前端生成的 SDK 直接受益
+- 测试同步重写：新增 `TaskQueryServiceTest`（13 用例）+ `TaskMutationServiceTest`（32 用例），更新 `TaskControllerTest` 双 mock；全量 135 用例通过
+
+### Fixed
+- `FileController.presign` 旧 `Map.of("url", null)` 在 null 入参时 NPE 的"已知限制"消失（record 合法承载 null）
 
 ## [4.2.1] — 2026-05-15
 

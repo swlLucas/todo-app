@@ -330,7 +330,8 @@ Stats、Anime、Tag、Template、Data、SubTask、Notification、Sse 模块暂�
 ### 后端
 ```bash
 cd todo-backend
-mvn clean compile
+# 本地开发启动（spring-dotenv 自动读取项目根目录 .env，无需手动 export）
+mvn spring-boot:run
 # 运行测试
 mvn test
 # 打包（跳过测试用于构建）

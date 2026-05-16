@@ -18,7 +18,8 @@ import com.todo.mapper.UserWechatBindingMapper;
 import com.todo.mapper.UserWechatSubscriptionMapper;
 import com.todo.security.AuthUser;
 import com.todo.security.JwtUtil;
-import com.todo.service.TaskService;
+import com.todo.service.TaskMutationService;
+import com.todo.service.TaskQueryService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
@@ -50,7 +51,8 @@ class TaskControllerTest {
     @Autowired MockMvc mockMvc;
     @Autowired ObjectMapper objectMapper;
 
-    @MockitoBean TaskService taskService;
+    @MockitoBean TaskQueryService    queryService;
+    @MockitoBean TaskMutationService mutationService;
     @MockitoBean JwtUtil jwtUtil;
     @MockitoBean StringRedisTemplate redis;
 
@@ -119,7 +121,7 @@ class TaskControllerTest {
 
         @Test
         void list_withDefaultParams_returnsPage() throws Exception {
-            when(taskService.list(anyLong(), anyString(), isNull(), isNull(),
+            when(queryService.list(anyLong(), anyString(), isNull(), isNull(),
                     isNull(), isNull(), anyInt(), anyInt()))
                     .thenReturn(new TaskDto.PageResult(List.of(), 0, 0, 50, 0));
 
@@ -130,7 +132,7 @@ class TaskControllerTest {
 
         @Test
         void list_withFilters_passesParameters() throws Exception {
-            when(taskService.list(anyLong(), eq("done"), isNull(), isNull(),
+            when(queryService.list(anyLong(), eq("done"), isNull(), isNull(),
                     eq("keyword"), eq(5L), eq(1), eq(20)))
                     .thenReturn(new TaskDto.PageResult(List.of(), 0, 1, 20, 0));
 
@@ -145,7 +147,7 @@ class TaskControllerTest {
 
         @Test
         void list_withKeyword_ignoresDateRange() throws Exception {
-            when(taskService.list(anyLong(), anyString(), isNull(), isNull(),
+            when(queryService.list(anyLong(), anyString(), isNull(), isNull(),
                     eq("keyword"), isNull(), eq(0), eq(50)))
                     .thenReturn(new TaskDto.PageResult(List.of(), 0, 0, 50, 0));
 
@@ -158,7 +160,7 @@ class TaskControllerTest {
 
         @Test
         void dates_returnsDateList() throws Exception {
-            when(taskService.listDates(anyLong()))
+            when(queryService.listDates(anyLong()))
                     .thenReturn(List.of(LocalDate.of(2026, 5, 1)));
 
             mockMvc.perform(get("/tasks/dates"))
@@ -168,7 +170,7 @@ class TaskControllerTest {
 
         @Test
         void dayStats_withDate_returnsStats() throws Exception {
-            when(taskService.dayStats(anyLong(), any(LocalDate.class)))
+            when(queryService.dayStats(anyLong(), any(LocalDate.class)))
                     .thenReturn(new TaskDto.DayStats(LocalDate.of(2026, 5, 10), 2, 500, 90, 3));
 
             mockMvc.perform(get("/tasks/day-stats")
@@ -180,7 +182,7 @@ class TaskControllerTest {
 
         @Test
         void sportsStats_returnsAggregated() throws Exception {
-            when(taskService.totalSportsStats(anyLong()))
+            when(queryService.totalSportsStats(anyLong()))
                     .thenReturn(new TaskDto.DayStats(null, 10, 5000, 600, 20));
 
             mockMvc.perform(get("/tasks/sports-stats"))
@@ -190,8 +192,8 @@ class TaskControllerTest {
 
         @Test
         void stats_returnsCounts() throws Exception {
-            when(taskService.stats(anyLong()))
-                    .thenReturn(new TaskService.TaskStats(10, 7, 3));
+            when(queryService.stats(anyLong()))
+                    .thenReturn(new TaskDto.TaskStats(10, 7, 3));
 
             mockMvc.perform(get("/tasks/stats"))
                     .andExpect(status().isOk())
@@ -204,7 +206,7 @@ class TaskControllerTest {
         void get_existingId_returnsTask() throws Exception {
             TaskDto.TaskResponse taskResp = TaskDto.TaskResponse.builder()
                     .id(1L).text("测试").done(false).build();
-            when(taskService.get(anyLong(), eq(1L))).thenReturn(taskResp);
+            when(queryService.get(anyLong(), eq(1L))).thenReturn(taskResp);
 
             mockMvc.perform(get("/tasks/1"))
                     .andExpect(status().isOk())
@@ -215,7 +217,7 @@ class TaskControllerTest {
         void create_validBody_returnsCreated() throws Exception {
             TaskDto.TaskResponse taskResp = TaskDto.TaskResponse.builder()
                     .id(1L).text("新任务").done(false).build();
-            when(taskService.create(anyLong(), any())).thenReturn(taskResp);
+            when(mutationService.create(anyLong(), any())).thenReturn(taskResp);
 
             mockMvc.perform(post("/tasks")
                             .contentType(MediaType.APPLICATION_JSON)
@@ -238,7 +240,7 @@ class TaskControllerTest {
         void update_validBody_returnsUpdated() throws Exception {
             TaskDto.TaskResponse taskResp = TaskDto.TaskResponse.builder()
                     .id(1L).text("更新文本").done(false).build();
-            when(taskService.update(anyLong(), eq(1L), any())).thenReturn(taskResp);
+            when(mutationService.update(anyLong(), eq(1L), any())).thenReturn(taskResp);
 
             mockMvc.perform(put("/tasks/1")
                             .contentType(MediaType.APPLICATION_JSON)
@@ -251,7 +253,7 @@ class TaskControllerTest {
         void toggle_returnsUpdated() throws Exception {
             TaskDto.TaskResponse taskResp = TaskDto.TaskResponse.builder()
                     .id(1L).text("测试").done(true).build();
-            when(taskService.toggle(anyLong(), eq(1L))).thenReturn(taskResp);
+            when(mutationService.toggle(anyLong(), eq(1L))).thenReturn(taskResp);
 
             mockMvc.perform(patch("/tasks/1/toggle"))
                     .andExpect(status().isOk())
@@ -262,7 +264,7 @@ class TaskControllerTest {
         void updateLinkedAnime_validBody_returnsUpdated() throws Exception {
             TaskDto.TaskResponse taskResp = TaskDto.TaskResponse.builder()
                     .id(1L).text("测试").build();
-            when(taskService.updateLinkedAnime(anyLong(), eq(1L), any())).thenReturn(taskResp);
+            when(mutationService.updateLinkedAnime(anyLong(), eq(1L), any())).thenReturn(taskResp);
 
             mockMvc.perform(patch("/tasks/1/linked-anime")
                             .contentType(MediaType.APPLICATION_JSON)
@@ -273,7 +275,7 @@ class TaskControllerTest {
 
         @Test
         void delete_existingId_returnsSuccess() throws Exception {
-            doNothing().when(taskService).delete(anyLong(), eq(1L));
+            doNothing().when(mutationService).delete(anyLong(), eq(1L));
 
             mockMvc.perform(delete("/tasks/1"))
                     .andExpect(status().isOk())
@@ -282,7 +284,7 @@ class TaskControllerTest {
 
         @Test
         void clearCompleted_returnsDeletedCount() throws Exception {
-            when(taskService.clearCompleted(anyLong())).thenReturn(3);
+            when(mutationService.clearCompleted(anyLong())).thenReturn(3);
 
             mockMvc.perform(delete("/tasks/completed"))
                     .andExpect(status().isOk())
@@ -293,7 +295,7 @@ class TaskControllerTest {
         void restore_returnsRestoredTask() throws Exception {
             TaskDto.TaskResponse taskResp = TaskDto.TaskResponse.builder()
                     .id(1L).text("恢复的任务").done(false).build();
-            when(taskService.restore(anyLong(), eq(1L))).thenReturn(taskResp);
+            when(mutationService.restore(anyLong(), eq(1L))).thenReturn(taskResp);
 
             mockMvc.perform(post("/tasks/1/restore"))
                     .andExpect(status().isOk())
@@ -304,7 +306,7 @@ class TaskControllerTest {
         void copy_validBody_returnsCopiedTask() throws Exception {
             TaskDto.TaskResponse taskResp = TaskDto.TaskResponse.builder()
                     .id(2L).text("复制任务").done(false).build();
-            when(taskService.copyToDate(anyLong(), eq(1L), any(LocalDate.class))).thenReturn(taskResp);
+            when(mutationService.copyToDate(anyLong(), eq(1L), any(LocalDate.class))).thenReturn(taskResp);
 
             mockMvc.perform(post("/tasks/1/copy")
                             .contentType(MediaType.APPLICATION_JSON)
@@ -323,7 +325,7 @@ class TaskControllerTest {
 
         @Test
         void search_withQuery_returnsResults() throws Exception {
-            when(taskService.searchByFullText(anyLong(), eq("测试"), eq(0), eq(20)))
+            when(queryService.searchByFullText(anyLong(), eq("测试"), eq(0), eq(20)))
                     .thenReturn(TaskDto.SearchResult.builder()
                             .items(List.of()).total(1).query("测试").maxRank(0.5).build());
 
@@ -335,8 +337,8 @@ class TaskControllerTest {
 
         @Test
         void bulk_validRequest_returnsAffected() throws Exception {
-            when(taskService.bulkAction(anyLong(), any())).thenReturn(2);
-            doNothing().when(taskService).pushBulkSync(anyLong(), anyString());
+            when(mutationService.bulkAction(anyLong(), any())).thenReturn(2);
+            doNothing().when(mutationService).pushBulkSync(anyLong(), anyString());
 
             mockMvc.perform(post("/tasks/bulk")
                             .contentType(MediaType.APPLICATION_JSON)
@@ -388,7 +390,7 @@ class TaskControllerTest {
                 new UsernamePasswordAuthenticationToken(
                         new AuthUser(2L, "guestuser", "guest"), null,
                         List.of(new SimpleGrantedAuthority("ROLE_GUEST"))));
-        when(taskService.list(anyLong(), anyString(), isNull(), isNull(),
+        when(queryService.list(anyLong(), anyString(), isNull(), isNull(),
                 isNull(), isNull(), anyInt(), anyInt()))
                 .thenReturn(new TaskDto.PageResult(List.of(), 0, 0, 50, 0));
 

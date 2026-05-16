@@ -269,4 +269,12 @@ public class TaskDto {
         @jakarta.validation.constraints.Max(100)
         private int size = 20;
     }
+
+    public record TaskStats(long total, long active, long done) {}
+
+    @Data
+    @AllArgsConstructor
+    public static class ClearCompletedResponse {
+        private int deleted;
+    }
 }

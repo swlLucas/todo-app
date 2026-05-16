@@ -39,6 +39,7 @@ public class AuthService {
     private final InviteCodeService inviteCodeService;
     private final AuditService auditService;
     private final WechatApiService wechatApiService;
+    private final MailService mailService;
 
     public static final String REFRESH_KEY           = "auth:refresh:";
     public static final String BLACKLIST_KEY          = "jwt:blacklist:";
@@ -56,6 +57,9 @@ public class AuthService {
 
     @Value("${app.frontend-base-url:http://localhost:5173}")
     private String frontendBaseUrl;
+
+    @Value("${app.mail.enabled:false}")
+    private boolean mailEnabled;
 
     /** 注册是否开放（优先读 Redis，不存在则用配置默认值） */
     public boolean isRegistrationOpen() {
@@ -184,16 +188,18 @@ public class AuthService {
                 String.valueOf(user.getId()),
                 RESET_TOKEN_TTL_MINUTES, TimeUnit.MINUTES);
 
-        // 构建重置链接（前端地址）
         String resetUrl = frontendBaseUrl.replaceAll("/+$", "") + "/reset-password?token=" + token;
-        log.info("Password reset token generated for user {} ({}): {}",
-                user.getUsername(), req.getEmail(), resetUrl);
 
-        // TODO: 生产环境应通过邮件发送重置链接，如：
-        // mailService.sendResetEmail(req.getEmail(), resetUrl);
-
-        return new AuthDto.ForgotPasswordResponse(
-                "如果该邮箱已注册，您将收到重置密码的链接", resetUrl);
+        if (mailEnabled) {
+            mailService.sendResetEmail(user.getEmail(), user.getUsername(), resetUrl);
+            return new AuthDto.ForgotPasswordResponse(
+                    "如果该邮箱已注册，您将收到重置密码的链接", null);
+        } else {
+            // 开发模式：链接写日志并在响应中返回，方便本地调试
+            log.info("[DEV] Password reset URL for {} : {}", user.getUsername(), resetUrl);
+            return new AuthDto.ForgotPasswordResponse(
+                    "如果该邮箱已注册，您将收到重置密码的链接", resetUrl);
+        }
     }
 
     /**

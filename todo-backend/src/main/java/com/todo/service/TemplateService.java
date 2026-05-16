@@ -25,7 +25,6 @@ public class TemplateService {
 
     private final TaskTemplateMapper templateMapper;
     private final TaskMapper         taskMapper;
-    private final TaskService        taskService;
 
     private static final int MINUTES_PER_ICECREAM = 45;
 
