@@ -361,6 +361,9 @@ npx vue-tsc --noEmit
 ```
 
 ### 部署流程
+
+> 线上部署会先自动备份生产库：服务器端 `deploy.sh` 在构建/重启服务前执行 `pg_dump`，备份文件保存到 `/usr/todo/backups/postgres/todo_db_<YYYYMMDD_HHMMSS>.backup`。如果 `todo-postgres` 未运行或备份失败，部署必须中止。
+
 ```bash
 # 1. 确保构建产物存在
 cd todo-backend && mvn clean package -DskipTests
@@ -438,7 +441,31 @@ WX_MP_REMINDER_TEMPLATE_ID=xxx（模板消息ID，申请后填写）
 
 ## 数据库备份规范
 
+### 2026-05-16 线上数据恢复事故记录
+
+**现象**：线上页面出现“数据丢失”感知；排查时发现生产库 `todo_db`、开发库 `todo_db_dev` 同时存在，且本地默认配置连接远程开发库 `todo_db_dev`，线上 `prod` 配置连接生产库 `todo_db`。
+
+**已确认事实**：
+- `todo-backend/src/main/resources/application.yml` 默认连接 `todo_db_dev`，供本地/开发使用。
+- `todo-backend/src/main/resources/application-prod.yml` 固定连接 Docker 网络内的 `todo_db`，供线上使用。
+- 服务器部署脚本使用 `docker compose down --remove-orphans`，没有 `-v`，不会主动删除 `/data/postgres`。
+- PostgreSQL 容器挂载为 `/data/postgres:/var/lib/postgresql/data`；事故排查日志显示数据库目录已存在，PostgreSQL 启动时跳过初始化。
+- 2026-05-10 旧备份只包含 `tasks=12`、`audit_logs=46`；2026-05-16 恢复前 emergency backup 包含 `tasks=19`、`audit_logs=79`，审计日志到 `2026-05-16 16:27:11`。
+
+**根因判断**：更可能是本地 Claude/开发环境写入 `todo_db_dev`、线上访问 `todo_db` 导致数据视角不一致；随后使用 2026-05-10 旧备份恢复生产库时，覆盖掉了 5 月 11-16 的生产数据。最终已用 emergency backup 恢复回 `tasks=19`、`audit_logs=79`。
+
+**强制防护规则**：
+- 本地运行项目前必须确认目标库：默认只允许写 `todo_db_dev`；除非用户明确要求，任何本地开发/Claude/Codex 运行都不得连接 `todo_db`。
+- 部署前后必须分别执行生产库只读计数快照：至少检查 `users`、`tasks`、`audit_logs`，并记录 `max(created_at)`。
+- 恢复任何旧备份到 `todo_db` 前，必须先对当前生产库执行 emergency backup，并下载到本机备份目录确认文件存在。
+- 旧备份不得直接覆盖生产库；应先恢复到临时库检查 `tasks`、`audit_logs`、关键时间范围，再决定覆盖或合并。
+- 若只是“缺少近期数据”，优先检查是否在 `todo_db_dev` 或 emergency backup 中，不要第一时间用旧备份整体覆盖生产库。
+- 数据库恢复后必须补跑当前代码需要的后续迁移，并验证 `/api/health`、表结构和核心表计数。
+- 页面仍显示为空时，不要只查数据库；必须直接请求对应 API 并核对前端 store 期望的数据结构。2026-05-16 番剧页空白的直接原因是 `/api/animes` 返回 `{ groups: {...} }`，而前端一度按 `{1: [...]}` 直接写入 `grouped`。
+
 ### 备份服务器数据库
+
+> 常规上线不需要额外手动备份，`deploy.sh` 会自动备份；手动恢复、迁移或排查线上数据前仍必须按下列命令再做一次 emergency backup。
 
 ```bash
 # 1. SSH 到服务器

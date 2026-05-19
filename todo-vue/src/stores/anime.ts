@@ -27,7 +27,7 @@ export const useAnimeStore = defineStore('anime', () => {
         animeApi.list(),
         animeApi.listCompleted()
       ])
-      grouped.value   = schedule
+      grouped.value   = schedule.groups ?? {}
       completed.value = comp
     } finally {
       loading.value = false

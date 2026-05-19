@@ -197,6 +197,10 @@ export interface AnimeGrouped {
   [weekday: number]: Anime[]
 }
 
+export interface AnimeGroupedResponse {
+  groups: AnimeGrouped
+}
+
 export interface AnimeSaveRequest {
   name: string
   coverUrl?: string

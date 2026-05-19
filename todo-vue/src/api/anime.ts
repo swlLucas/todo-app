@@ -1,10 +1,10 @@
 import { request } from './http'
 import type {
-  Anime, AnimeGrouped, AnimeSaveRequest, WatchOneResponse
+  Anime, AnimeGroupedResponse, AnimeSaveRequest, WatchOneResponse
 } from '@/types'
 
 export const animeApi = {
-  list: () => request<AnimeGrouped>('/animes'),
+  list: () => request<AnimeGroupedResponse>('/animes'),
 
   search: (keyword: string) =>
     request<import('@/types').Anime[]>(`/animes/search?keyword=${encodeURIComponent(keyword)}`),

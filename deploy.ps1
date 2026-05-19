@@ -110,6 +110,7 @@ tar `
     --exclude="$ProjectName/.vscode" `
     --exclude="$ProjectName/.agents" `
     --exclude="$ProjectName/.claude/worktrees" `
+    --exclude="$ProjectName/backups" `
     --exclude="$ProjectName/$Tarball" `
     -czf "$ProjectName/$Tarball" `
     "$ProjectName"
