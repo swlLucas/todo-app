@@ -211,28 +211,78 @@ const dateStr = computed(() =>
 @media (max-width: 820px) {
   .masthead {
     gap: 8px;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-  }
-
-  .masthead::-webkit-scrollbar {
-    display: none;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+    padding: 8px;
   }
 
   .date-text,
   .brand-text,
-  .hide-sm span,
-  .nav-btn span {
+  .hide-sm span {
     display: none;
+  }
+
+  .brand-version {
+    font-size: 10px;
+    padding: 1px 5px;
+  }
+
+  .actions {
+    margin-left: auto;
+    gap: 6px;
+  }
+
+  .nav-links {
+    order: 3;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    width: 100%;
+    flex: 0 0 100%;
+    gap: 4px;
+  }
+
+  .nav-btn,
+  .icon-btn {
+    min-height: 38px;
   }
 
   .nav-btn {
     width: 34px;
+    width: 100%;
     padding: 0;
+    gap: 3px;
+    flex-direction: column;
+    font-size: 10px;
   }
 
-  .nav-links {
-    flex: 0 0 auto;
+  .nav-btn i {
+    font-size: 15px;
+    line-height: 1;
+  }
+
+  .nav-btn span {
+    display: inline;
+    line-height: 1;
+  }
+
+  .hide-sm {
+    display: none;
+  }
+}
+
+@media (max-width: 390px) {
+  .brand-version {
+    display: none;
+  }
+
+  .user-chip {
+    width: 28px;
+    height: 28px;
+  }
+
+  .icon-btn {
+    width: 32px;
+    min-height: 32px;
   }
 }
 </style>

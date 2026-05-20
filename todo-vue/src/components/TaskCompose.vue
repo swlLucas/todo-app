@@ -347,4 +347,71 @@ defineExpose({ focus: () => inputRef.value?.focus() })
   border: 1px solid var(--border);
   border-radius: 999px;
 }
+
+@media (max-width: 640px) {
+  .task-compose {
+    margin-bottom: 12px !important;
+  }
+
+  .task-compose .card-body {
+    padding: 12px !important;
+  }
+
+  .compose-input-group {
+    margin-bottom: 10px !important;
+  }
+
+  .compose-input {
+    padding: 11px 12px;
+    font-size: 16px;
+  }
+
+  .compose-submit-btn {
+    width: 42px;
+    flex: 0 0 42px;
+  }
+
+  .compose-tools {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .compose-tools > *,
+  .tool-field,
+  .tool-field.compact input,
+  .reminder-input {
+    width: 100% !important;
+    max-width: none;
+  }
+
+  .tool-field {
+    min-width: 0;
+  }
+
+  .tool-field i {
+    flex: 0 0 auto;
+  }
+
+  .form-check {
+    display: flex;
+    align-items: center;
+    min-height: 32px;
+    padding-left: 2.5em;
+  }
+
+  .link-panel {
+    padding: 10px;
+  }
+
+  .link-chip {
+    max-width: 100%;
+  }
+}
+
+@media (max-width: 390px) {
+  .compose-tools {
+    grid-template-columns: 1fr;
+  }
+}
 </style>

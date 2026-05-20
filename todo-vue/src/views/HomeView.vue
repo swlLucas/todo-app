@@ -8,7 +8,7 @@
       <div class="row g-4">
 
         <!-- 左侧：日期导航 + 统计 -->
-        <div class="col-12 col-lg-3">
+        <div class="col-12 col-lg-3 order-2 order-lg-1 mobile-context-column">
 
               <!-- 统计卡 — 精炼玻璃风格 -->
           <div class="card stats-card glass-strong mb-3" style="border-radius:var(--radius-lg);overflow:hidden;">
@@ -103,7 +103,7 @@
         </div>
 
         <!-- 中间：主内容 -->
-        <div class="col-12 col-lg-6">
+        <div class="col-12 col-lg-6 order-1 order-lg-2">
 
           <!-- 当前筛选提示（非今天时显示） -->
           <div v-if="taskStore.selectedDate && taskStore.selectedDate !== todayStr"
@@ -511,7 +511,7 @@
         </div>
 
         <!-- 移动端快捷操作（仅 <992px 可见） -->
-        <div class="col-12 d-lg-none mb-4">
+        <div class="col-12 d-lg-none mb-4 order-3">
           <div class="card glass-strong" style="border-radius:var(--radius-lg);">
             <div class="p-2 d-flex flex-wrap gap-1 justify-content-center">
               <button class="uc-action-btn-mobile"
@@ -537,7 +537,7 @@
         </div>
 
         <!-- 右侧：用户信息 + 快捷操作 -->
-        <div class="col-12 col-lg-3 d-none d-lg-block">
+        <div class="col-12 col-lg-3 d-none d-lg-block order-lg-3">
 
           <!-- 用户信息卡 -- 精炼玻璃 -->
           <div class="card glass-strong user-card mb-3" style="border-radius:var(--radius-lg);overflow:hidden;">
@@ -1253,4 +1253,49 @@ function logout() {
 .uc-action-btn-mobile i { font-size: 13px; color: var(--ink-3); }
 .uc-action-btn-mobile:hover { background: var(--accent-soft); color: var(--ink); }
 .uc-action-btn-mobile:hover i { color: var(--accent); }
+
+@media (max-width: 640px) {
+  .mobile-context-column {
+    margin-top: 4px;
+  }
+
+  .mobile-context-column .stats-card .card-body {
+    padding: 14px !important;
+  }
+
+  .mobile-context-column .card:not(.stats-card) {
+    max-height: 260px;
+  }
+
+  .date-badge-box {
+    width: 36px;
+    height: 36px;
+  }
+
+  .nav-pills {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+  }
+
+  .nav-pills .nav-item,
+  .nav-pills .nav-link {
+    width: 100%;
+  }
+
+  .nav-pills .nav-link {
+    padding: 6px 8px !important;
+    text-align: center;
+  }
+
+  .alert {
+    align-items: flex-start !important;
+  }
+
+  .uc-action-btn-mobile {
+    flex: 1 1 calc(33.333% - 6px);
+    justify-content: center;
+    min-width: 94px;
+  }
+}
 </style>

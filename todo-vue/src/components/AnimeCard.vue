@@ -127,4 +127,25 @@ function statusBadge(s: AnimeStatus) {
   border-radius: 6px !important;
   backdrop-filter: blur(4px);
 }
+
+@media (max-width: 640px) {
+  .anime-card:hover {
+    transform: none;
+  }
+
+  .anime-actions {
+    opacity: 1;
+  }
+
+  .btn-icon {
+    width: 28px;
+    height: 28px;
+  }
+}
+
+@media (max-width: 390px) {
+  .anime-card .p-2 {
+    padding: 8px !important;
+  }
+}
 </style>

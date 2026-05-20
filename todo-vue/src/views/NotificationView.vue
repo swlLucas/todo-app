@@ -166,4 +166,17 @@ async function handleMarkAll() {
   background: var(--accent);
   flex-shrink: 0;
 }
+
+@media (max-width: 640px) {
+  .notif-icon {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    font-size: 14px;
+  }
+
+  .card.glass-strong {
+    padding: 12px !important;
+  }
+}
 </style>

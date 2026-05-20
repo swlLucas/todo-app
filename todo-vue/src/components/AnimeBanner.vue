@@ -1,6 +1,6 @@
 <template>
   <div v-if="animes.length"
-       class="position-relative overflow-hidden rounded-4 mb-4"
+       class="anime-banner position-relative overflow-hidden rounded-4 mb-4"
        style="height:380px;background:#0a0a0a;user-select:none;">
 
     <!-- 每个番剧一层，opacity 控制显隐 -->
@@ -102,4 +102,27 @@ onUnmounted(stopAuto)
 
 <style scoped>
 .rounded-4 { border-radius: var(--radius-xl, 24px) !important; }
+
+@media (max-width: 640px) {
+  .anime-banner {
+    height: 260px !important;
+    border-radius: var(--radius-lg) !important;
+    margin-bottom: 14px !important;
+  }
+
+  .anime-banner h3 {
+    font-size: 1.2rem !important;
+  }
+
+  .anime-banner button {
+    width: 34px !important;
+    height: 34px !important;
+  }
+}
+
+@media (max-width: 390px) {
+  .anime-banner {
+    height: 230px !important;
+  }
+}
 </style>

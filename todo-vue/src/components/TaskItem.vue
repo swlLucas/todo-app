@@ -968,6 +968,18 @@ function formatReminder(value: string) {
     padding: 10px 12px !important;
   }
 
+  .task-item {
+    margin-bottom: 8px !important;
+  }
+
+  .task-item > .card-body > .d-flex {
+    gap: 8px !important;
+  }
+
+  .task-index {
+    display: none;
+  }
+
   .task-main-row {
     flex-direction: column;
     gap: 6px;
@@ -983,6 +995,7 @@ function formatReminder(value: string) {
   .task-text {
     width: 100%;
     font-size: 13px;
+    line-height: 1.55;
   }
 
   .task-meta-row .badge {
@@ -1000,6 +1013,44 @@ function formatReminder(value: string) {
 
   .anime-cover-wrap {
     aspect-ratio: 16 / 9;
+  }
+
+  .edit-box {
+    padding: 10px !important;
+  }
+
+  .edit-box .d-flex {
+    align-items: stretch !important;
+  }
+
+  .reminder-input,
+  .edit-box .input-group,
+  .edit-box input[type="datetime-local"] {
+    width: 100% !important;
+    max-width: none;
+  }
+
+  .anime-info-sub,
+  .anime-edit-panel .d-flex {
+    flex-wrap: wrap;
+  }
+
+  .anime-play-btn {
+    opacity: 1;
+    pointer-events: auto;
+    transform: none;
+  }
+}
+
+@media (max-width: 390px) {
+  .task-meta-pill {
+    white-space: normal;
+  }
+
+  .edit-image,
+  .add-image-btn {
+    width: 64px;
+    height: 64px;
   }
 }
 </style>

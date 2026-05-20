@@ -472,4 +472,33 @@ async function onWatchOne(anime: Anime) {
 .btn-icon { width:26px;height:26px;padding:0;display:flex;align-items:center;justify-content:center;border-radius:4px !important; }
 .fade-enter-active,.fade-leave-active { transition: opacity .2s ease; }
 .fade-enter-from,.fade-leave-to { opacity: 0; }
+
+@media (max-width: 640px) {
+  .anime-actions {
+    opacity: 1;
+  }
+
+  .nav-pills {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    gap: 6px !important;
+  }
+
+  .nav-pills .nav-item,
+  .nav-pills .nav-link {
+    width: 100%;
+  }
+
+  .nav-pills .nav-link {
+    padding: 7px 8px !important;
+    text-align: center;
+  }
+}
+
+@media (max-width: 390px) {
+  :deep(.anime-card .p-2) {
+    padding: 8px !important;
+  }
+}
 </style>

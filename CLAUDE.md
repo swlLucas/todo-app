@@ -247,10 +247,12 @@ todo-v4.1/
 #### 模板消息推送
 - **触发：** `ReminderConsumer` → 查询 `user_wechat_bindings` (appType=mp) + `user_wechat_subscriptions` → `WechatApiService.sendTemplateMessage()`
 
-#### 移动端适配（375px）
-- **Masthead：** Bootstrap Icons 替换为内联 SVG，640px 以下横向滚动
-- **TaskItem：** 640px 以下文字与元数据垂直堆叠
-- **快捷入口：** 手机端底部模板/标签/备份/番剧/统计按钮
+#### 移动端适配（iPhone 14 / 390px）
+- **Masthead：** 640px 以下改为双层布局，品牌/用户操作在首行，核心导航 5 等分网格展示，避免横向滚动；API/管理入口在窄屏隐藏。
+- **首页顺序：** 手机端优先展示任务主流程（输入、搜索、筛选、任务列表），日期/统计上下文排到主流程后面。
+- **TaskCompose / TaskItem：** 640px 以下输入工具、提醒、附件和任务元数据垂直/网格化，按钮保持触控尺寸，避免 iPhone 14 视口溢出。
+- **快捷入口：** 手机端底部模板/标签/备份/番剧/统计按钮使用可换行网格。
+- **其它页面：** 番剧、统计、通知、管理页的 navbar / nav-pills / chart / table 通过全局移动端兜底规则收紧间距并允许必要的横向滚动。
 - **polyfill：** `main.ts` 添加 `Object.hasOwn` polyfill
 - **日历修复：** `CalendarView` 月末日期改用 `new Date().getDate()` 计算
 

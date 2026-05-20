@@ -372,4 +372,37 @@ const animePieOption = computed(() => {
 }
 .chart { height: 240px; width: 100%; }
 .chart-pie { height: 320px; }
+
+@media (max-width: 640px) {
+  .stat-card {
+    padding: 14px 12px;
+  }
+
+  .stat-label {
+    font-size: 11px;
+  }
+
+  .stat-value {
+    font-size: 23px;
+  }
+
+  .chart-card {
+    padding: 14px 12px;
+    overflow: hidden;
+  }
+
+  .chart {
+    height: 220px;
+  }
+
+  .chart-pie {
+    height: 280px;
+  }
+}
+
+@media (max-width: 390px) {
+  .chart {
+    height: 205px;
+  }
+}
 </style>
