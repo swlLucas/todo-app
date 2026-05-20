@@ -38,6 +38,12 @@ export interface ForgotPasswordResponse {
   resetUrl?: string
 }
 
+export interface WechatBindingStatus {
+  bound: boolean
+  nickname?: string
+  avatarUrl?: string
+}
+
 // ======= 子任务 =======
 export interface SubTask {
   id: number
@@ -83,8 +89,11 @@ export interface Task {
   anime?: AnimeInfo
   iceCream?: number
   isSports?: boolean
+  sportType?: SportType
   calories?: number
   duration?: number
+  priority?: TaskPriority
+  sortOrder?: number
   remindAt?: string
   remindedAt?: string
   reminderEnabled?: boolean
@@ -115,8 +124,10 @@ export interface CreateTaskRequest {
   taskDate?: string
   animeId?: number
   isSports?: boolean
+  sportType?: SportType
   calories?: number
   duration?: number
+  priority?: TaskPriority
   remindAt?: string
   reminderEnabled?: boolean
   images?: { url: string; filename?: string; size?: number }[]
@@ -129,8 +140,10 @@ export interface UpdateTaskRequest {
   done?: boolean
   taskDate?: string
   isSports?: boolean
+  sportType?: SportType
   calories?: number
   duration?: number
+  priority?: TaskPriority
   remindAt?: string
   reminderEnabled?: boolean
   images?: { url: string; filename?: string; size?: number }[]
@@ -139,6 +152,8 @@ export interface UpdateTaskRequest {
 }
 
 export type BulkAction = 'complete' | 'uncomplete' | 'delete' | 'change-date' | 'add-tag' | 'remove-tag'
+export type TaskPriority = 'low' | 'medium' | 'high' | 'urgent'
+export type SportType = 'running' | 'walking' | 'cycling' | 'strength' | 'swimming' | 'yoga' | 'ball' | 'other'
 
 export interface BulkActionRequest {
   taskIds: number[]
@@ -245,6 +260,7 @@ export interface TaskTemplate {
   name: string
   text: string
   isSports: boolean
+  sportType?: SportType
   calories?: number
   duration?: number
   recurrenceType: RecurrenceType
@@ -258,6 +274,7 @@ export interface TemplateSaveRequest {
   name: string
   text: string
   isSports?: boolean
+  sportType?: SportType
   calories?: number
   duration?: number
   recurrenceType: RecurrenceType
@@ -278,6 +295,7 @@ export interface ExportTask {
   done: boolean
   taskDate: string | null
   isSports: boolean
+  sportType?: SportType
   calories?: number
   duration?: number
   images: ExportImage[]
@@ -311,6 +329,18 @@ export interface AdminUser {
   avatarUrl?: string
   role: 'admin' | 'user' | 'guest'
   enabled: boolean
+}
+
+export interface AdminDashboardSummary {
+  totalUsers: number
+  enabledUsers: number
+  disabledUsers: number
+  totalTasks: number
+  todayActiveUsers: number
+}
+
+export interface AdminBroadcastResult {
+  sent: number
 }
 
 // ======= 邀请码 =======
@@ -368,6 +398,13 @@ export interface DailySports {
   calories: number
 }
 
+export interface SportTypeSummary {
+  sportType: SportType
+  totalMinutes: number
+  totalCalories: number
+  taskCount: number
+}
+
 export interface CompletionStats {
   totalTasks: number
   doneTasks: number
@@ -382,6 +419,7 @@ export interface SportsStats {
   totalCalories: number
   activeDays: number
   daily: DailySports[]
+  byType?: SportTypeSummary[]
 }
 
 export interface AnimeStats {

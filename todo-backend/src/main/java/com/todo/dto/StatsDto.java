@@ -66,6 +66,7 @@ public class StatsDto {
         private long totalCalories;
         private long activeDays;            // 范围内有运动的天数
         private List<DailySports> daily;    // 范围内每日数据
+        private List<SportTypeSummary> byType;
     }
 
     @Data
@@ -75,6 +76,16 @@ public class StatsDto {
         private LocalDate date;
         private long minutes;
         private long calories;
+    }
+
+    @Data
+    @AllArgsConstructor
+    @NoArgsConstructor
+    public static class SportTypeSummary {
+        private String sportType;
+        private long totalMinutes;
+        private long totalCalories;
+        private long taskCount;
     }
 
     // ── Anime ─────────────────────────────────────────────────────────────────

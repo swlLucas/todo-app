@@ -8,6 +8,7 @@ export type SaveRequest = {
     name?: string;
     text?: string;
     isSports?: boolean;
+    sportType?: string;
     calories?: number;
     duration?: number;
     recurrenceType?: string;
@@ -26,6 +27,7 @@ export type TemplateResponse = {
     name?: string;
     text?: string;
     isSports?: boolean;
+    sportType?: string;
     calories?: number;
     duration?: number;
     recurrenceType?: string;
@@ -52,6 +54,8 @@ export type UpdateRequest = {
     taskDate?: string;
     animeId?: number;
     isSports?: boolean;
+    sportType?: string;
+    priority?: string;
     calories?: number;
     duration?: number;
     remindAt?: string;
@@ -106,8 +110,11 @@ export type TaskResponse = {
     anime?: AnimeInfo;
     iceCream?: number;
     isSports?: boolean;
+    sportType?: string;
     calories?: number;
     duration?: number;
+    priority?: string;
+    sortOrder?: number;
     remindAt?: string;
     remindedAt?: string;
     reminderEnabled?: boolean;
@@ -186,6 +193,8 @@ export type CreateRequest = {
     taskDate?: string;
     animeId?: number;
     isSports?: boolean;
+    sportType?: string;
+    priority?: string;
     calories?: number;
     duration?: number;
     remindAt?: string;
@@ -234,11 +243,26 @@ export type ApiResponseListStoredFile = {
     data?: Array<StoredFile>;
 };
 
+export type PresignRequest = {
+    url?: string;
+};
+
+export type ApiResponsePresignResponse = {
+    code?: number;
+    message?: string;
+    data?: PresignResponse;
+};
+
+export type PresignResponse = {
+    url?: string;
+};
+
 export type ExportTask = {
     text?: string;
     done?: boolean;
     taskDate?: string;
     isSports?: boolean;
+    sportType?: string;
     calories?: number;
     duration?: number;
     images?: Array<ImageExport>;
@@ -350,6 +374,11 @@ export type ForgotPasswordResponse = {
     resetUrl?: string;
 };
 
+export type ChangePasswordRequest = {
+    oldPassword?: string;
+    newPassword?: string;
+};
+
 export type ApiResponseWatchOneResponse = {
     code?: number;
     message?: string;
@@ -360,6 +389,21 @@ export type WatchOneResponse = {
     anime?: AnimeResponse;
     task?: TaskResponse;
     autoArchived?: boolean;
+};
+
+export type BroadcastRequest = {
+    title?: string;
+    content?: string;
+};
+
+export type ApiResponseBroadcastResult = {
+    code?: number;
+    message?: string;
+    data?: BroadcastResult;
+};
+
+export type BroadcastResult = {
+    sent?: number;
 };
 
 export type GenerateRequest = {
@@ -392,6 +436,33 @@ export type LinkedAnimeUpdateRequest = {
     siteUrl?: string;
 };
 
+export type ReorderRequest = {
+    taskIds?: Array<number>;
+};
+
+export type AvatarUpdateRequest = {
+    avatarUrl?: string;
+};
+
+export type ApiResponseUserInfo = {
+    code?: number;
+    message?: string;
+    data?: UserInfo;
+};
+
+export type ProgressUpdateRequest = {
+    currentEp?: number;
+};
+
+export type RoleUpdateRequest = {
+    role?: string;
+};
+
+export type RegistrationUpdate = {
+    open?: boolean;
+    inviteRequired?: boolean;
+};
+
 export type ApiResponseListTemplateResponse = {
     code?: number;
     message?: string;
@@ -410,6 +481,12 @@ export type PageResult = {
     page?: number;
     size?: number;
     totalPages?: number;
+};
+
+export type ApiResponseListTaskResponse = {
+    code?: number;
+    message?: string;
+    data?: Array<TaskResponse>;
 };
 
 export type ApiResponseTaskStats = {
@@ -512,11 +589,19 @@ export type HeatmapDay = {
     count?: number;
 };
 
+export type SportTypeSummary = {
+    sportType?: string;
+    totalMinutes?: number;
+    totalCalories?: number;
+    taskCount?: number;
+};
+
 export type Sports = {
     totalMinutes?: number;
     totalCalories?: number;
     activeDays?: number;
     daily?: Array<DailySports>;
+    byType?: Array<SportTypeSummary>;
 };
 
 export type SseEmitter = {
@@ -540,6 +625,16 @@ export type Notification = {
     createdAt?: string;
 };
 
+export type ApiResponseUnreadCountResponse = {
+    code?: number;
+    message?: string;
+    data?: UnreadCountResponse;
+};
+
+export type UnreadCountResponse = {
+    count?: number;
+};
+
 export type ApiResponseJsonExport = {
     code?: number;
     message?: string;
@@ -558,10 +653,16 @@ export type BindingStatus = {
     avatarUrl?: string;
 };
 
-export type ApiResponseUserInfo = {
+export type ApiResponseGroupedByWeekday = {
     code?: number;
     message?: string;
-    data?: UserInfo;
+    data?: GroupedByWeekday;
+};
+
+export type GroupedByWeekday = {
+    groups?: {
+        [key: string]: Array<AnimeResponse>;
+    };
 };
 
 export type ApiResponseListAnimeResponse = {
@@ -574,6 +675,31 @@ export type ApiResponseListUserInfo = {
     code?: number;
     message?: string;
     data?: Array<UserInfo>;
+};
+
+export type ApiResponseRegistrationStatus = {
+    code?: number;
+    message?: string;
+    data?: RegistrationStatus;
+};
+
+export type RegistrationStatus = {
+    open?: boolean;
+    inviteRequired?: boolean;
+};
+
+export type ApiResponseDashboardSummary = {
+    code?: number;
+    message?: string;
+    data?: DashboardSummary;
+};
+
+export type DashboardSummary = {
+    totalUsers?: number;
+    enabledUsers?: number;
+    disabledUsers?: number;
+    totalTasks?: number;
+    todayActiveUsers?: number;
 };
 
 export type ApiResponsePageAuditLog = {
@@ -607,6 +733,16 @@ export type PageAuditLog = {
     optimizeCountSql?: PageAuditLog;
     searchCount?: PageAuditLog;
     pages?: number;
+};
+
+export type ApiResponseClearCompletedResponse = {
+    code?: number;
+    message?: string;
+    data?: ClearCompletedResponse;
+};
+
+export type ClearCompletedResponse = {
+    deleted?: number;
 };
 
 export type ApiResponsePageAuditLogWritable = {
@@ -1166,6 +1302,22 @@ export type UploadBatchResponses = {
 
 export type UploadBatchResponse = UploadBatchResponses[keyof UploadBatchResponses];
 
+export type PresignData = {
+    body: PresignRequest;
+    path?: never;
+    query?: never;
+    url: '/files/presign';
+};
+
+export type PresignResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponsePresignResponse;
+};
+
+export type PresignResponse2 = PresignResponses[keyof PresignResponses];
+
 export type ImportJsonData = {
     body: JsonExport;
     path?: never;
@@ -1342,6 +1494,38 @@ export type ForgotPasswordResponses = {
 
 export type ForgotPasswordResponse2 = ForgotPasswordResponses[keyof ForgotPasswordResponses];
 
+export type ChangePasswordData = {
+    body: ChangePasswordRequest;
+    path?: never;
+    query?: never;
+    url: '/auth/change-password';
+};
+
+export type ChangePasswordResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponseVoid;
+};
+
+export type ChangePasswordResponse = ChangePasswordResponses[keyof ChangePasswordResponses];
+
+export type List3Data = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/animes';
+};
+
+export type List3Responses = {
+    /**
+     * OK
+     */
+    200: ApiResponseGroupedByWeekday;
+};
+
+export type List3Response = List3Responses[keyof List3Responses];
+
 export type Create4Data = {
     body: SaveRequest;
     path?: never;
@@ -1396,6 +1580,22 @@ export type AddAsTaskResponses = {
 
 export type AddAsTaskResponse = AddAsTaskResponses[keyof AddAsTaskResponses];
 
+export type BroadcastData = {
+    body: BroadcastRequest;
+    path?: never;
+    query?: never;
+    url: '/admin/notifications/broadcast';
+};
+
+export type BroadcastResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponseBroadcastResult;
+};
+
+export type BroadcastResponse = BroadcastResponses[keyof BroadcastResponses];
+
 export type Generate1Data = {
     body: GenerateRequest;
     path?: never;
@@ -1448,6 +1648,22 @@ export type UpdateLinkedAnimeResponses = {
 
 export type UpdateLinkedAnimeResponse = UpdateLinkedAnimeResponses[keyof UpdateLinkedAnimeResponses];
 
+export type ReorderData = {
+    body: ReorderRequest;
+    path?: never;
+    query?: never;
+    url: '/tasks/reorder';
+};
+
+export type ReorderResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponseVoid;
+};
+
+export type ReorderResponse = ReorderResponses[keyof ReorderResponses];
+
 export type Toggle1Data = {
     body?: never;
     path: {
@@ -1465,6 +1681,58 @@ export type Toggle1Responses = {
 };
 
 export type Toggle1Response = Toggle1Responses[keyof Toggle1Responses];
+
+export type UpdateAvatarData = {
+    body: AvatarUpdateRequest;
+    path?: never;
+    query?: never;
+    url: '/auth/avatar';
+};
+
+export type UpdateAvatarResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponseUserInfo;
+};
+
+export type UpdateAvatarResponse = UpdateAvatarResponses[keyof UpdateAvatarResponses];
+
+export type UpdateProgressData = {
+    body: ProgressUpdateRequest;
+    path: {
+        id: number;
+    };
+    query?: never;
+    url: '/animes/{id}/progress';
+};
+
+export type UpdateProgressResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponseAnimeResponse;
+};
+
+export type UpdateProgressResponse = UpdateProgressResponses[keyof UpdateProgressResponses];
+
+export type UpdateRoleData = {
+    body: RoleUpdateRequest;
+    path: {
+        userId: number;
+    };
+    query?: never;
+    url: '/admin/users/{userId}/role';
+};
+
+export type UpdateRoleResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponseVoid;
+};
+
+export type UpdateRoleResponse = UpdateRoleResponses[keyof UpdateRoleResponses];
 
 export type EnableUserData = {
     body?: never;
@@ -1501,6 +1769,54 @@ export type DisableUserResponses = {
 };
 
 export type DisableUserResponse = DisableUserResponses[keyof DisableUserResponses];
+
+export type GetRegistrationStatusData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/admin/settings/registration';
+};
+
+export type GetRegistrationStatusResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponseRegistrationStatus;
+};
+
+export type GetRegistrationStatusResponse = GetRegistrationStatusResponses[keyof GetRegistrationStatusResponses];
+
+export type SetRegistrationStatusData = {
+    body: RegistrationUpdate;
+    path?: never;
+    query?: never;
+    url: '/admin/settings/registration';
+};
+
+export type SetRegistrationStatusResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponseVoid;
+};
+
+export type SetRegistrationStatusResponse = SetRegistrationStatusResponses[keyof SetRegistrationStatusResponses];
+
+export type TrashData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/tasks/trash';
+};
+
+export type TrashResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponseListTaskResponse;
+};
+
+export type TrashResponse = TrashResponses[keyof TrashResponses];
 
 export type StatsData = {
     body?: never;
@@ -1624,21 +1940,37 @@ export type StreamResponses = {
 
 export type StreamResponse = StreamResponses[keyof StreamResponses];
 
-export type List3Data = {
+export type List4Data = {
     body?: never;
     path?: never;
     query?: never;
     url: '/notifications';
 };
 
-export type List3Responses = {
+export type List4Responses = {
     /**
      * OK
      */
     200: ApiResponseListNotification;
 };
 
-export type List3Response = List3Responses[keyof List3Responses];
+export type List4Response = List4Responses[keyof List4Responses];
+
+export type UnreadCountData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/notifications/unread-count';
+};
+
+export type UnreadCountResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponseUnreadCountResponse;
+};
+
+export type UnreadCountResponse2 = UnreadCountResponses[keyof UnreadCountResponses];
 
 export type ExportJsonData = {
     body?: never;
@@ -1772,23 +2104,39 @@ export type ListUsersResponses = {
 
 export type ListUsersResponse = ListUsersResponses[keyof ListUsersResponses];
 
-export type List4Data = {
+export type List5Data = {
     body?: never;
     path?: never;
     query?: never;
     url: '/admin/invite-codes';
 };
 
-export type List4Responses = {
+export type List5Responses = {
     /**
      * OK
      */
     200: ApiResponseListCodeInfo;
 };
 
-export type List4Response = List4Responses[keyof List4Responses];
+export type List5Response = List5Responses[keyof List5Responses];
 
-export type List5Data = {
+export type Dashboard1Data = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/admin/dashboard';
+};
+
+export type Dashboard1Responses = {
+    /**
+     * OK
+     */
+    200: ApiResponseDashboardSummary;
+};
+
+export type Dashboard1Response = Dashboard1Responses[keyof Dashboard1Responses];
+
+export type List6Data = {
     body?: never;
     path?: never;
     query?: {
@@ -1800,14 +2148,46 @@ export type List5Data = {
     url: '/admin/audit-logs';
 };
 
-export type List5Responses = {
+export type List6Responses = {
     /**
      * OK
      */
     200: ApiResponsePageAuditLog;
 };
 
-export type List5Response = List5Responses[keyof List5Responses];
+export type List6Response = List6Responses[keyof List6Responses];
+
+export type PurgeTrashData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/tasks/trash/purge';
+};
+
+export type PurgeTrashResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponseClearCompletedResponse;
+};
+
+export type PurgeTrashResponse = PurgeTrashResponses[keyof PurgeTrashResponses];
+
+export type ClearCompletedData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/tasks/completed';
+};
+
+export type ClearCompletedResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponseClearCompletedResponse;
+};
+
+export type ClearCompletedResponse2 = ClearCompletedResponses[keyof ClearCompletedResponses];
 
 export type RevokeData = {
     body?: never;

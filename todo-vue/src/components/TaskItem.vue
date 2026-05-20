@@ -1,5 +1,13 @@
 <template>
-  <div class="task-item card border-0 shadow-sm mb-2" :class="{ 'task-done': task.done }">
+  <div
+    class="task-item card border-0 shadow-sm mb-2"
+    :class="[`priority-${task.priority ?? 'medium'}`, { 'task-done': task.done, dragging: isDragging }]"
+    :draggable="draggable && !editing && !props.readonly"
+    @dragstart="$emit('drag-start', task.id)"
+    @dragover.prevent="$emit('drag-over', task.id)"
+    @dragend="$emit('drag-end')"
+    @drop.prevent="$emit('drop', task.id)"
+  >
     <div class="card-body py-3 px-4">
       <div class="d-flex align-items-start gap-3">
         <div v-if="selectMode" class="form-check flex-shrink-0 mt-1" @click.stop>
@@ -15,6 +23,15 @@
         <span class="text-muted font-mono flex-shrink-0 mt-1 task-index">
           {{ String(index + 1).padStart(2, '0') }}
         </span>
+
+        <button
+          v-if="draggable && !props.readonly"
+          type="button"
+          class="btn btn-sm btn-outline-secondary border-0 p-1 drag-handle"
+          title="拖拽排序"
+        >
+          <i class="bi bi-grip-vertical"></i>
+        </button>
 
         <div class="form-check flex-shrink-0 mt-1">
           <input
@@ -53,8 +70,13 @@
 
                 <span v-if="task.isSports" class="badge sports-badge">
                   <i class="bi bi-fire"></i>
+                  <span>{{ sportTypeLabel(task.sportType) }}</span>
+                  <span v-if="task.calories" class="sports-separator">·</span>
                   <span v-if="task.calories">{{ task.calories }} 千卡</span>
-                  <span v-else>运动</span>
+                </span>
+
+                <span class="badge priority-badge" :class="`priority-badge-${task.priority ?? 'medium'}`">
+                  <i class="bi bi-flag"></i>{{ priorityLabel(task.priority) }}
                 </span>
 
                 <span class="text-muted font-mono d-none d-md-inline task-time">
@@ -180,6 +202,16 @@
                     <i class="bi bi-fire me-1"></i>运动
                   </button>
                   <template v-if="editIsSports">
+                    <select
+                      v-model="editSportType"
+                      class="form-select form-select-sm"
+                      style="width:98px;font-size:12px;"
+                    >
+                      <option :value="undefined">类型</option>
+                      <option v-for="option in SPORT_TYPE_OPTIONS" :key="option.value" :value="option.value">
+                        {{ option.label }}
+                      </option>
+                    </select>
                     <input
                       v-model.number="editCalories"
                       type="number"
@@ -191,6 +223,16 @@
                     <span class="text-muted small">千卡</span>
                   </template>
                 </div>
+              </div>
+
+              <div class="mb-3 d-flex align-items-center gap-2 flex-wrap">
+                <span class="edit-label"><i class="bi bi-flag me-1"></i>优先级</span>
+                <select v-model="editPriority" class="form-select form-select-sm priority-select">
+                  <option value="low">低</option>
+                  <option value="medium">中</option>
+                  <option value="high">高</option>
+                  <option value="urgent">急</option>
+                </select>
               </div>
 
               <div class="mb-3 d-flex align-items-center gap-2 flex-wrap">
@@ -406,7 +448,8 @@ import TagSelector from './TagSelector.vue'
 import SubTaskList from './SubTaskList.vue'
 import { useToast } from './useToast'
 import { useTaskStore } from '@/stores/task'
-import type { AnimeInfo, Task } from '@/types'
+import { SPORT_TYPE_OPTIONS, sportTypeLabel } from '@/constants/sports'
+import type { AnimeInfo, SportType, Task } from '@/types'
 
 interface EditImage {
   id?: number
@@ -430,6 +473,8 @@ const props = defineProps<{
   selectMode?: boolean
   selected?: boolean
   readonly?: boolean
+  draggable?: boolean
+  isDragging?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -439,11 +484,17 @@ const emit = defineEmits<{
   copy: [id: number]
   'select-toggle': [id: number]
   'tag-click': [tagId: number]
+  'drag-start': [id: number]
+  'drag-over': [id: number]
+  'drag-end': []
+  drop: [id: number]
   update: [id: number, payload: {
     text: string
     isSports: boolean
+    sportType?: SportType
     calories?: number
     duration?: number
+    priority: 'low' | 'medium' | 'high' | 'urgent'
     remindAt?: string
     reminderEnabled?: boolean
     images: { url: string; filename?: string; size?: number }[]
@@ -468,8 +519,10 @@ const newLinkUrl = ref('')
 const editInputRef = ref<HTMLTextAreaElement>()
 const editFileRef = ref<HTMLInputElement>()
 const editIsSports = ref(false)
+const editSportType = ref<SportType | undefined>(undefined)
 const editCalories = ref<number | undefined>(undefined)
 const editDuration = ref<number | undefined>(undefined)
+const editPriority = ref<'low' | 'medium' | 'high' | 'urgent'>('medium')
 const editReminderEnabled = ref(false)
 const editRemindAt = ref('')
 const editTagIds = ref<number[]>([])
@@ -479,8 +532,10 @@ function startEdit() {
   editImages.value = images.value.map(i => ({ id: i.id, url: i.url, filename: i.filename, size: i.size }))
   editLinks.value = links.value.map(l => ({ id: l.id, url: l.url, title: l.title }))
   editIsSports.value = props.task.isSports ?? false
+  editSportType.value = props.task.sportType
   editCalories.value = props.task.calories ?? undefined
   editDuration.value = props.task.duration ?? undefined
+  editPriority.value = props.task.priority ?? 'medium'
   editReminderEnabled.value = !!props.task.reminderEnabled
   editRemindAt.value = toDatetimeLocal(props.task.remindAt)
   editTagIds.value = tags.value.map(t => t.id)
@@ -495,8 +550,10 @@ function cancelEdit() {
   editing.value = false
   newLinkUrl.value = ''
   editIsSports.value = false
+  editSportType.value = undefined
   editCalories.value = undefined
   editDuration.value = undefined
+  editPriority.value = 'medium'
   editReminderEnabled.value = false
   editRemindAt.value = ''
   editTagIds.value = []
@@ -516,8 +573,10 @@ async function saveEdit() {
     emit('update', props.task.id, {
       text: editText.value.trim() || '(无题)',
       isSports: editIsSports.value,
+      sportType: editIsSports.value ? editSportType.value : undefined,
       calories: editCalories.value,
       duration: editDuration.value,
+      priority: editPriority.value,
       remindAt: editReminderEnabled.value && editRemindAt.value ? editRemindAt.value : undefined,
       reminderEnabled: editReminderEnabled.value && !!editRemindAt.value,
       images: editImages.value.filter(i => i.url).map(i => ({ url: i.url!, filename: i.filename, size: i.size })),
@@ -594,6 +653,10 @@ watch(() => props.task.anime, (anime) => {
   }
 }, { immediate: true, deep: true })
 
+watch(editIsSports, (enabled) => {
+  if (!enabled) editSportType.value = undefined
+})
+
 function resetAnimeEdit() {
   animeEp.value = props.task.anime?.currentEp ?? 0
   animeSiteUrl.value = props.task.anime?.siteUrl ?? ''
@@ -653,12 +716,45 @@ function formatReminder(value: string) {
     hour12: false
   })
 }
+
+function priorityLabel(priority?: string) {
+  return ({ low: '低', medium: '中', high: '高', urgent: '急' } as Record<string, string>)[priority ?? 'medium'] ?? '中'
+}
 </script>
 
 <style scoped>
 .task-index,
 .task-time {
   font-size: 12px;
+}
+
+.task-item {
+  border-left: 3px solid transparent !important;
+}
+
+.task-item.priority-low {
+  border-left-color: #8a94a6 !important;
+}
+
+.task-item.priority-medium {
+  border-left-color: #4f8cff !important;
+}
+
+.task-item.priority-high {
+  border-left-color: #ff9f1c !important;
+}
+
+.task-item.priority-urgent {
+  border-left-color: #dc3545 !important;
+}
+
+.task-item.dragging {
+  opacity: .55;
+}
+
+.drag-handle {
+  cursor: grab;
+  color: var(--ink-3);
 }
 
 .task-main-row {
@@ -704,6 +800,36 @@ function formatReminder(value: string) {
   gap: 4px;
   background: #dc3545;
   font-size: 10px;
+}
+
+.sports-separator {
+  opacity: .7;
+}
+
+.priority-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ink-2);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  font-size: 10px;
+}
+
+.priority-badge-high {
+  color: #9a5a00;
+  background: #fff4df;
+  border-color: #ffd699;
+}
+
+.priority-badge-urgent {
+  color: #b02a37;
+  background: #fff0f1;
+  border-color: #ffc2c8;
+}
+
+.priority-select {
+  width: 110px;
 }
 
 .task-action-icon {

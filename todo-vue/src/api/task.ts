@@ -58,6 +58,17 @@ export const taskApi = {
   clearCompleted: () =>
     request<{ deleted: number }>('/tasks/completed', { method: 'DELETE' }),
 
+  trash: () => request<Task[]>('/tasks/trash'),
+
+  purgeTrash: () =>
+    request<{ deleted: number }>('/tasks/trash/purge', { method: 'DELETE' }),
+
+  reorder: (taskIds: number[]) =>
+    request<null>('/tasks/reorder', {
+      method: 'PATCH',
+      body: JSON.stringify({ taskIds })
+    }),
+
   dayStats: (date?: string) => {
     const params = date ? `?date=${date}` : ''
     return request<import('@/types').DayStats>(`/tasks/day-stats${params}`)

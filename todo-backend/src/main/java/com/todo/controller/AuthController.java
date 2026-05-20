@@ -67,6 +67,13 @@ public class AuthController {
         return ApiResponse.success("密码已重置，请重新登录", null);
     }
 
+    @PostMapping("/change-password")
+    public ApiResponse<Void> changePassword(
+            @Valid @RequestBody AuthDto.ChangePasswordRequest req) {
+        authService.changePassword(SecurityUtils.currentUserId(), req);
+        return ApiResponse.success("密码已更新，请重新登录", null);
+    }
+
     // ──── WeChat Mini Program ────
 
     @PostMapping("/wechat-login")

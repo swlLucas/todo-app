@@ -7,6 +7,7 @@
 ## 协作约定
 
 - 本项目会与 Codex 同步开发；每次更新项目代码、配置、数据库迁移、部署流程或重要开发约定时，必须同步更新 `AGENTS.md` 和 `CLAUDE.md`，确保两侧上下文保持一致。
+- Codex 配置位于 `C:\Users\17826\.codex\`，默认使用 `gpt-5.5` 模型；Codex 和 Claude Code 通过 git 共享代码，通过各自的 `AGENTS.md` / `CLAUDE.md` 共享项目上下文。
 
 ## 技术栈
 
@@ -59,6 +60,7 @@ todo-v4.1/
 ├── upgrade-roles.sql                  # 数据库迁移脚本
 ├── upgrade-v3.8.sql                   # v3.8 全文搜索基础设施迁移（tsvector + pg_trgm）
 ├── upgrade-v4.3.sql                   # 公众号支持（user_wechat_bindings.app_type 列）
+├── upgrade-v4.5.sql                   # 运动类型分类（tasks/task_templates.sport_type）
 │
 ├── todo-backend/                      # Spring Boot 后端
 │   ├── Dockerfile                     # 多阶段构建→生产镜像
@@ -782,3 +784,39 @@ git tag -a v4.2.0 -m "..."    # 创建带注释的 tag
 2. 创建 Mapper 接口（`mapper/`），继承 `BaseMapper`
 3. 在 `schema.sql` 中添加 DDL
 4. 确认 `MybatisPlusConfig` 的分页/自动填充/逻辑删除配置覆盖新实体
+
+---
+
+## P0 修复记录（v4.3.2 评估，2026-05-20）
+
+- `FileController.presign()` 已增加所有权校验：只有当前用户未删除任务下绑定过的 `task_images.url` 才能生成预签名 URL。
+- `AuthService.logout()` 当前实现已按 access token 剩余有效期设置 Redis 黑名单 TTL，并由测试覆盖。
+- `TaskMutationService` 普通删除、批量删除、清理已完成任务只进入回收站；手动清空或 30 天过期 purge 时同步清理子任务、图片、链接和标签关联，兼顾恢复窗口和孤儿数据收口。
+- 冰淇淋换算常数统一为 `AppConstants.MINUTES_PER_ICECREAM`，`TaskMutationService`、`TemplateService`、`DataService` 不再各自定义 `45`。
+
+---
+
+## P1 实施记录（v4.3.2 评估，2026-05-20）
+
+- 任务排序：`tasks.sort_order` + `PATCH /tasks/reorder`，首页同日期任务支持原生拖拽排序。
+- 任务优先级：`tasks.priority` 支持 `low / medium / high / urgent`，新增任务和编辑任务都可设置，任务卡左边框与徽标展示优先级。
+- 任务回收站：新增 `GET /tasks/trash`、`DELETE /tasks/trash/purge`，首页提供回收站入口；普通删除可恢复，清空/过期任务才硬删除关联数据。
+- 自动清理与模板调度：`ReminderScheduler` 每天 00:05 自动生成当天模板任务，每天 00:30 清理 30 天前回收站任务。
+- 数据库迁移：执行 `upgrade-v4.4.sql` 增加 `priority`、`sort_order` 和相关索引。
+
+---
+
+## P2 实施记录（v4.3.2 评估，2026-05-20）
+
+- 首页 URL 状态：`HomeView.vue` 读取并同步路由 query `date`、`filter`、`tagId`，刷新或分享链接后恢复当前任务视图。
+- 首页快捷键：新增 `todo-vue/src/composables/useHotkeys.ts`，支持 `Ctrl+K` 聚焦搜索、`Ctrl+Enter` 提交任务草稿、`D` 跳回今天。
+- 任务草稿：`TaskCompose.vue` 会把文本、日期、运动、提醒、优先级、标签和链接草稿写入 `localStorage`，提交或丢弃后清理。
+- 用户设置页：新增 `todo-vue/src/views/SettingsView.vue` 和 `/settings` 路由，支持修改密码、查看微信绑定状态、按授权 code 绑定微信以及解绑。
+- 管理后台增强：新增 `GET /admin/dashboard` 系统总览和 `POST /admin/notifications/broadcast` 系统通知广播，`AdminView.vue` 已接入总用户、总任务、今日活跃和广播表单。
+
+---
+
+## P3 实施记录（v4.3.2 评估，2026-05-20）
+
+- 运动类型分类：`tasks.sport_type` / `task_templates.sport_type` 持久化运动分类，前端新增任务、编辑任务和模板表单支持跑步、步行、骑行、力量、游泳、瑜伽、球类、其他；复制、JSON 导入导出和 CSV 导出会保留分类，统计页按类型展示运动分布。
+- 日历年月快速跳转：`CalendarView.vue` 顶部新增年份/月选择器和跳转按钮，支持直接跳到指定月份并加载该月任务。

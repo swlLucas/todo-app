@@ -12,8 +12,11 @@
         <result property="animeId"   column="anime_id"/>
         <result property="iceCream"  column="ice_cream"/>
         <result property="isSports"  column="is_sports"/>
+        <result property="sportType" column="sport_type"/>
         <result property="calories"  column="calories"/>
         <result property="duration"  column="duration"/>
+        <result property="priority"  column="priority"/>
+        <result property="sortOrder" column="sort_order"/>
         <result property="remindAt"  column="remind_at"/>
         <result property="remindedAt" column="reminded_at"/>
         <result property="reminderEnabled" column="reminder_enabled"/>
@@ -44,7 +47,8 @@
         SELECT
             t.id          AS t_id,
             t.user_id, t.text, t.done, t.task_date, t.anime_id,
-            t.ice_cream, t.is_sports, t.calories, t.duration,
+            t.ice_cream, t.is_sports, t.sport_type, t.calories, t.duration,
+            t.priority, t.sort_order,
             t.remind_at, t.reminded_at, t.reminder_enabled,
             t.deleted, t.deleted_at, t.created_at, t.updated_at,
             i.id          AS img_id,
@@ -72,14 +76,15 @@
           <if test="keyword != null and keyword != ''">
               AND t.text ILIKE '%' || #{keyword} || '%'
           </if>
-        ORDER BY t.task_date DESC, t.created_at DESC
+        ORDER BY t.task_date DESC, t.sort_order ASC, t.created_at DESC
     </select>
 
     <select id="selectByIdWithAttachments" resultMap="TaskWithAttachments">
         SELECT
             t.id          AS t_id,
             t.user_id, t.text, t.done, t.task_date, t.anime_id,
-            t.ice_cream, t.is_sports, t.calories, t.duration,
+            t.ice_cream, t.is_sports, t.sport_type, t.calories, t.duration,
+            t.priority, t.sort_order,
             t.remind_at, t.reminded_at, t.reminder_enabled,
             t.deleted, t.deleted_at, t.created_at, t.updated_at,
             i.id          AS img_id,
@@ -105,6 +110,56 @@
     <select id="selectByIdIgnoreLogic" resultType="com.todo.entity.Task">
         SELECT * FROM tasks WHERE id = #{id}
     </select>
+
+    <select id="selectTrashWithAttachments" resultMap="TaskWithAttachments">
+        SELECT
+            t.id          AS t_id,
+            t.user_id, t.text, t.done, t.task_date, t.anime_id,
+            t.ice_cream, t.is_sports, t.sport_type, t.calories, t.duration,
+            t.priority, t.sort_order,
+            t.remind_at, t.reminded_at, t.reminder_enabled,
+            t.deleted, t.deleted_at, t.created_at, t.updated_at,
+            i.id          AS img_id,
+            i.task_id     AS img_task_id,
+            i.url         AS img_url,
+            i.filename    AS img_filename,
+            i.size        AS img_size,
+            i.sort_order  AS img_sort,
+            l.id          AS lnk_id,
+            l.task_id     AS lnk_task_id,
+            l.url         AS lnk_url,
+            l.title       AS lnk_title,
+            l.sort_order  AS lnk_sort
+        FROM tasks t
+        LEFT JOIN task_images i ON i.task_id = t.id
+        LEFT JOIN task_links  l ON l.task_id = t.id
+        WHERE t.user_id = #{userId}
+          AND t.deleted = 1
+        ORDER BY t.deleted_at DESC, t.task_date DESC, t.created_at DESC
+    </select>
+
+    <select id="selectTrashIdsByUser" resultType="java.lang.Long">
+        SELECT id
+        FROM tasks
+        WHERE user_id = #{userId}
+          AND deleted = 1
+    </select>
+
+    <select id="selectExpiredTrashIds" resultType="java.lang.Long">
+        SELECT id
+        FROM tasks
+        WHERE deleted = 1
+          AND deleted_at IS NOT NULL
+          AND deleted_at &lt; #{cutoff}
+    </select>
+
+    <delete id="hardDeleteByIds">
+        DELETE FROM tasks
+        WHERE id IN
+        <foreach collection="ids" item="id" open="(" close=")" separator=",">
+            #{id}
+        </foreach>
+    </delete>
 
     <select id="selectDistinctDates" resultType="java.time.LocalDate">
         SELECT DISTINCT task_date
@@ -210,6 +265,23 @@
           <if test="since != null">AND task_date &gt;= #{since}</if>
     </select>
 
+    <select id="selectSportsByType" resultType="com.todo.dto.StatsDto$SportTypeSummary">
+        SELECT
+            COALESCE(sport_type, 'other')        AS sportType,
+            COALESCE(SUM(duration), 0)           AS totalMinutes,
+            COALESCE(SUM(calories), 0)           AS totalCalories,
+            COUNT(*)                             AS taskCount
+        FROM tasks
+        WHERE user_id   = #{userId}
+          AND deleted   = 0
+          AND done      = true
+          AND is_sports = true
+          AND task_date IS NOT NULL
+          <if test="since != null">AND task_date &gt;= #{since}</if>
+        GROUP BY COALESCE(sport_type, 'other')
+        ORDER BY totalMinutes DESC, taskCount DESC
+    </select>
+
     <!--
         PostgreSQL 窗口函数计算 Streak（间隙与岛屿算法）：
         1. 取出所有有 done 任务的不重复日期
@@ -269,7 +341,8 @@
         SELECT
             t.id          AS t_id,
             t.user_id, t.text, t.done, t.task_date, t.anime_id,
-            t.ice_cream, t.is_sports, t.calories, t.duration,
+            t.ice_cream, t.is_sports, t.sport_type, t.calories, t.duration,
+            t.priority, t.sort_order,
             t.remind_at, t.reminded_at, t.reminder_enabled,
             t.deleted, t.deleted_at, t.created_at, t.updated_at,
             i.id          AS img_id,

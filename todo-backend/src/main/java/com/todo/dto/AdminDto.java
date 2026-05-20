@@ -24,4 +24,28 @@ public class AdminDto {
         private Boolean open;
         private Boolean inviteRequired;
     }
+
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class DashboardSummary {
+        private long totalUsers;
+        private long enabledUsers;
+        private long disabledUsers;
+        private long totalTasks;
+        private long todayActiveUsers;
+    }
+
+    @Data
+    public static class BroadcastRequest {
+        private String title;
+        private String content;
+    }
+
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class BroadcastResult {
+        private int sent;
+    }
 }

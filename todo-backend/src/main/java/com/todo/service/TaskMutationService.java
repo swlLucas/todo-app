@@ -2,13 +2,16 @@ package com.todo.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.todo.config.AppConstants;
 import com.todo.dto.TaskDto;
 import com.todo.entity.Anime;
+import com.todo.entity.SubTask;
 import com.todo.entity.Task;
 import com.todo.entity.TaskImage;
 import com.todo.entity.TaskLink;
 import com.todo.exception.NotFoundException;
 import com.todo.mapper.AnimeMapper;
+import com.todo.mapper.SubTaskMapper;
 import com.todo.mapper.TaskImageMapper;
 import com.todo.mapper.TaskLinkMapper;
 import com.todo.mapper.TaskMapper;
@@ -23,17 +26,17 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
 public class TaskMutationService {
 
-    private static final int MINUTES_PER_ICECREAM = 45;
-
     private final TaskMapper       taskMapper;
     private final TaskImageMapper  imageMapper;
     private final TaskLinkMapper   linkMapper;
+    private final SubTaskMapper    subTaskMapper;
     private final AnimeMapper      animeMapper;
     private final TaskQueryService queryService;
     private final SseService       sseService;
@@ -49,8 +52,11 @@ public class TaskMutationService {
                 .taskDate(taskDate)
                 .animeId(req.getAnimeId())
                 .isSports(Boolean.TRUE.equals(req.getIsSports()))
+                .sportType(normalizeSportType(req.getSportType(), req.getIsSports()))
                 .calories(req.getCalories())
                 .duration(req.getDuration())
+                .priority(normalizePriority(req.getPriority()))
+                .sortOrder(0)
                 .iceCream(calcIceCream(req.getDuration()))
                 .remindAt(req.getRemindAt())
                 .remindedAt(null)
@@ -83,6 +89,10 @@ public class TaskMutationService {
         if (req.getTaskDate() != null) wrapper.set(Task::getTaskDate, req.getTaskDate());
         if (req.getAnimeId()  != null) wrapper.set(Task::getAnimeId,  req.getAnimeId());
         if (req.getIsSports() != null) wrapper.set(Task::getIsSports, req.getIsSports());
+        if (req.getSportType() != null || req.getIsSports() != null) {
+            wrapper.set(Task::getSportType, normalizeSportType(req.getSportType(), req.getIsSports()));
+        }
+        if (req.getPriority() != null) wrapper.set(Task::getPriority, normalizePriority(req.getPriority()));
         if (req.getCalories() != null) wrapper.set(Task::getCalories, req.getCalories());
         if (req.getDuration() != null) {
             wrapper.set(Task::getDuration, req.getDuration());
@@ -173,6 +183,14 @@ public class TaskMutationService {
 
     @Transactional
     public int clearCompleted(Long userId) {
+        List<Long> ids = taskMapper.selectList(new LambdaQueryWrapper<Task>()
+                        .select(Task::getId)
+                        .eq(Task::getUserId, userId)
+                        .eq(Task::getDone, 1)
+                        .eq(Task::getDeleted, 0))
+                .stream().map(Task::getId).toList();
+        if (ids.isEmpty()) return 0;
+
         return taskMapper.update(null, new LambdaUpdateWrapper<Task>()
                 .eq(Task::getUserId, userId)
                 .eq(Task::getDone, 1)
@@ -201,7 +219,10 @@ public class TaskMutationService {
                 .userId(userId).text(source.getText()).done(false).taskDate(target)
                 .animeId(source.getAnimeId())
                 .isSports(Boolean.TRUE.equals(source.getIsSports()))
+                .sportType(source.getSportType())
                 .calories(source.getCalories()).duration(source.getDuration())
+                .priority(source.getPriority())
+                .sortOrder(0)
                 .iceCream(calcIceCream(source.getDuration()))
                 .remindAt(null).remindedAt(null).reminderEnabled(false).deleted(0)
                 .build();
@@ -227,10 +248,20 @@ public class TaskMutationService {
             case "uncomplete" -> taskMapper.update(null, new LambdaUpdateWrapper<Task>()
                     .eq(Task::getUserId, userId).eq(Task::getDeleted, 0)
                     .in(Task::getId, req.getTaskIds()).set(Task::getDone, false));
-            case "delete" -> taskMapper.update(null, new LambdaUpdateWrapper<Task>()
-                    .eq(Task::getUserId, userId).eq(Task::getDeleted, 0)
-                    .in(Task::getId, req.getTaskIds())
-                    .set(Task::getDeleted, 1).set(Task::getDeletedAt, LocalDateTime.now()));
+            case "delete" -> {
+                List<Long> ids = taskMapper.selectList(new LambdaQueryWrapper<Task>()
+                                .select(Task::getId)
+                                .eq(Task::getUserId, userId)
+                                .eq(Task::getDeleted, 0)
+                                .in(Task::getId, req.getTaskIds()))
+                        .stream().map(Task::getId).toList();
+                if (ids.isEmpty()) yield 0;
+                int count = taskMapper.update(null, new LambdaUpdateWrapper<Task>()
+                        .eq(Task::getUserId, userId).eq(Task::getDeleted, 0)
+                        .in(Task::getId, ids)
+                        .set(Task::getDeleted, 1).set(Task::getDeletedAt, LocalDateTime.now()));
+                yield count;
+            }
             case "change-date" -> {
                 if (req.getNewDate() == null)
                     throw new com.todo.exception.BusinessException("change-date 需要传 newDate");
@@ -270,11 +301,77 @@ public class TaskMutationService {
         sseService.push(userId, "task:bulk", "{\"action\":\"" + action + "\"}");
     }
 
+    @Transactional
+    public void reorder(Long userId, List<Long> taskIds) {
+        if (taskIds == null || taskIds.isEmpty()) return;
+        List<Long> distinctIds = taskIds.stream().distinct().toList();
+        List<Task> owned = taskMapper.selectList(new LambdaQueryWrapper<Task>()
+                .select(Task::getId)
+                .eq(Task::getUserId, userId)
+                .eq(Task::getDeleted, 0)
+                .in(Task::getId, distinctIds));
+        Set<Long> ownedIds = owned.stream().map(Task::getId).collect(Collectors.toSet());
+        if (ownedIds.size() != distinctIds.size()) {
+            throw new NotFoundException("任务不存在");
+        }
+        for (int i = 0; i < distinctIds.size(); i++) {
+            taskMapper.update(null, new LambdaUpdateWrapper<Task>()
+                    .eq(Task::getId, distinctIds.get(i))
+                    .eq(Task::getUserId, userId)
+                    .set(Task::getSortOrder, i));
+        }
+    }
+
+    @Transactional
+    public int purgeTrash(Long userId) {
+        return hardDelete(taskMapper.selectTrashIdsByUser(userId));
+    }
+
+    @Transactional
+    public int purgeExpiredTrash(LocalDateTime cutoff) {
+        return hardDelete(taskMapper.selectExpiredTrashIds(cutoff));
+    }
+
     // ── private helpers ──────────────────────────────────────────────
 
     private static Integer calcIceCream(Integer duration) {
         if (duration == null || duration <= 0) return 0;
-        return (int) Math.ceil((double) duration / MINUTES_PER_ICECREAM);
+        return (int) Math.ceil((double) duration / AppConstants.MINUTES_PER_ICECREAM);
+    }
+
+    private static String normalizePriority(String priority) {
+        if (priority == null || priority.isBlank()) return "medium";
+        String value = priority.toLowerCase();
+        return switch (value) {
+            case "low", "medium", "high", "urgent" -> value;
+            default -> throw new com.todo.exception.BusinessException("不支持的优先级: " + priority);
+        };
+    }
+
+    private static String normalizeSportType(String sportType, Boolean isSports) {
+        if (Boolean.FALSE.equals(isSports)) return null;
+        if (sportType == null || sportType.isBlank()) return Boolean.TRUE.equals(isSports) ? "other" : null;
+        String value = sportType.toLowerCase();
+        return switch (value) {
+            case "running", "walking", "cycling", "strength", "swimming", "yoga", "ball", "other" -> value;
+            default -> throw new com.todo.exception.BusinessException("不支持的运动类型: " + sportType);
+        };
+    }
+
+    private int hardDelete(List<Long> taskIds) {
+        if (taskIds == null || taskIds.isEmpty()) return 0;
+        deleteTaskDependents(taskIds);
+        return taskMapper.hardDeleteByIds(taskIds);
+    }
+
+    private void deleteTaskDependents(List<Long> taskIds) {
+        if (taskIds == null || taskIds.isEmpty()) return;
+        subTaskMapper.delete(new LambdaQueryWrapper<SubTask>().in(SubTask::getTaskId, taskIds));
+        imageMapper.delete(new LambdaQueryWrapper<TaskImage>().in(TaskImage::getTaskId, taskIds));
+        linkMapper.delete(new LambdaQueryWrapper<TaskLink>().in(TaskLink::getTaskId, taskIds));
+        for (Long taskId : taskIds) {
+            queryService.tagMapper.deleteTaskTagsByTask(taskId);
+        }
     }
 
     private void saveAttachments(Long taskId, List<TaskDto.ImageRef> images, List<TaskDto.LinkRef> links) {

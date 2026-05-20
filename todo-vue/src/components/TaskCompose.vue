@@ -17,6 +17,11 @@
         </button>
       </div>
 
+      <div v-if="draftRestored" class="draft-banner mb-2">
+        <span><i class="bi bi-pencil-square me-1"></i>Recovered local draft</span>
+        <button type="button" class="btn btn-sm btn-link p-0" @click="discardDraft">Discard</button>
+      </div>
+
       <div class="compose-tools">
         <label class="tool-field">
           <i class="bi bi-calendar3"></i>
@@ -32,8 +37,28 @@
           <i class="bi bi-fire me-1"></i>运动
         </button>
 
+        <label class="tool-field compact priority-field">
+          <i class="bi bi-flag"></i>
+          <select v-model="priority" class="form-select form-select-sm">
+            <option value="low">低</option>
+            <option value="medium">中</option>
+            <option value="high">高</option>
+            <option value="urgent">急</option>
+          </select>
+        </label>
+
         <label v-if="isSports" class="tool-field compact">
           <input v-model.number="calories" type="number" min="0" class="form-control form-control-sm" placeholder="千卡" />
+        </label>
+
+        <label v-if="isSports" class="tool-field compact sport-type-field">
+          <i class="bi bi-activity"></i>
+          <select v-model="sportType" class="form-select form-select-sm">
+            <option :value="undefined">运动类型</option>
+            <option v-for="option in SPORT_TYPE_OPTIONS" :key="option.value" :value="option.value">
+              {{ option.label }}
+            </option>
+          </select>
         </label>
 
         <div class="form-check form-switch mb-0">
@@ -99,19 +124,22 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, watch, ref } from 'vue'
 import { fileApi } from '@/api/file'
 import { useToast } from './useToast'
 import TagSelector from './TagSelector.vue'
-import type { DraftImage } from '@/types'
+import { SPORT_TYPE_OPTIONS } from '@/constants/sports'
+import type { DraftImage, SportType } from '@/types'
 
 const emit = defineEmits<{
   submit: [payload: {
     text: string
     taskDate: string
     isSports: boolean
+    sportType?: SportType
     calories?: number
     duration?: number
+    priority: 'low' | 'medium' | 'high' | 'urgent'
     remindAt?: string
     reminderEnabled?: boolean
     images: { url: string; filename?: string; size?: number }[]
@@ -126,8 +154,10 @@ const text = ref('')
 const todayStr = new Date().toISOString().slice(0, 10)
 const taskDate = ref(todayStr)
 const isSports = ref(false)
+const sportType = ref<SportType | undefined>(undefined)
 const calories = ref<number | undefined>(undefined)
 const duration = ref<number | undefined>(undefined)
+const priority = ref<'low' | 'medium' | 'high' | 'urgent'>('medium')
 const reminderEnabled = ref(false)
 const remindAt = ref('')
 const tagIds = ref<number[]>([])
@@ -138,8 +168,104 @@ const draftImages = ref<DraftImage[]>([])
 const draftLinks = ref<string[]>([])
 const inputRef = ref<HTMLInputElement>()
 const fileInputRef = ref<HTMLInputElement>()
+const draftRestored = ref(false)
+
+const DRAFT_KEY = 'todo_task_compose_draft_v1'
 
 const iceCreamPreview = computed(() => duration.value ? Math.ceil(duration.value / 45) : 0)
+
+watch(isSports, (enabled) => {
+  if (!enabled) sportType.value = undefined
+})
+
+function hasDraftContent() {
+  return !!text.value.trim()
+    || taskDate.value !== todayStr
+    || isSports.value
+    || sportType.value != null
+    || calories.value != null
+    || duration.value != null
+    || priority.value !== 'medium'
+    || reminderEnabled.value
+    || !!remindAt.value
+    || tagIds.value.length > 0
+    || draftLinks.value.length > 0
+}
+
+function clearDraftStorage() {
+  localStorage.removeItem(DRAFT_KEY)
+  draftRestored.value = false
+}
+
+function saveDraft() {
+  if (!hasDraftContent()) {
+    clearDraftStorage()
+    return
+  }
+  localStorage.setItem(DRAFT_KEY, JSON.stringify({
+    text: text.value,
+    taskDate: taskDate.value,
+    isSports: isSports.value,
+    sportType: sportType.value,
+    calories: calories.value,
+    duration: duration.value,
+    priority: priority.value,
+    reminderEnabled: reminderEnabled.value,
+    remindAt: remindAt.value,
+    tagIds: tagIds.value,
+    draftLinks: draftLinks.value
+  }))
+}
+
+function restoreDraft() {
+  const raw = localStorage.getItem(DRAFT_KEY)
+  if (!raw) return
+  try {
+    const draft = JSON.parse(raw) as {
+      text?: string
+      taskDate?: string
+      isSports?: boolean
+      sportType?: SportType
+      calories?: number
+      duration?: number
+      priority?: 'low' | 'medium' | 'high' | 'urgent'
+      reminderEnabled?: boolean
+      remindAt?: string
+      tagIds?: number[]
+      draftLinks?: string[]
+    }
+    text.value = draft.text ?? ''
+    taskDate.value = draft.taskDate ?? todayStr
+    isSports.value = !!draft.isSports
+    sportType.value = draft.sportType
+    calories.value = draft.calories
+    duration.value = draft.duration
+    priority.value = draft.priority ?? 'medium'
+    reminderEnabled.value = !!draft.reminderEnabled
+    remindAt.value = draft.remindAt ?? ''
+    tagIds.value = Array.isArray(draft.tagIds) ? draft.tagIds : []
+    draftLinks.value = Array.isArray(draft.draftLinks) ? draft.draftLinks : []
+    draftRestored.value = hasDraftContent()
+  } catch {
+    clearDraftStorage()
+  }
+}
+
+function discardDraft() {
+  text.value = ''
+  taskDate.value = todayStr
+  isSports.value = false
+  sportType.value = undefined
+  calories.value = undefined
+  duration.value = undefined
+  priority.value = 'medium'
+  reminderEnabled.value = false
+  remindAt.value = ''
+  tagIds.value = []
+  draftLinks.value = []
+  showLinkPanel.value = false
+  clearDraftStorage()
+}
 
 function shortenUrl(url: string) {
   try {
@@ -207,8 +333,10 @@ async function submit() {
       text: txt || '(无题)',
       taskDate: taskDate.value,
       isSports: isSports.value,
+      sportType: isSports.value ? sportType.value : undefined,
       calories: calories.value,
       duration: duration.value,
+      priority: priority.value,
       remindAt: reminderEnabled.value && remindAt.value ? remindAt.value : undefined,
       reminderEnabled: reminderEnabled.value && !!remindAt.value,
       images: draftImages.value.filter(i => i.url).map(i => ({ url: i.url!, filename: i.filename, size: i.size })),
@@ -218,10 +346,13 @@ async function submit() {
     text.value = ''
     draftImages.value = []
     draftLinks.value = []
+    clearDraftStorage()
     showLinkPanel.value = false
     isSports.value = false
+    sportType.value = undefined
     calories.value = undefined
     duration.value = undefined
+    priority.value = 'medium'
     reminderEnabled.value = false
     remindAt.value = ''
     tagIds.value = []
@@ -240,7 +371,23 @@ function readDataUrl(file: File): Promise<string> {
   })
 }
 
-defineExpose({ focus: () => inputRef.value?.focus() })
+onMounted(restoreDraft)
+
+watch([
+  text,
+  taskDate,
+  isSports,
+  sportType,
+  calories,
+  duration,
+  priority,
+  reminderEnabled,
+  remindAt,
+  tagIds,
+  draftLinks
+], saveDraft, { deep: true })
+
+defineExpose({ focus: () => inputRef.value?.focus(), submit })
 </script>
 
 <style scoped>
@@ -297,6 +444,14 @@ defineExpose({ focus: () => inputRef.value?.focus() })
   width: 86px;
 }
 
+.priority-field select {
+  width: 74px;
+}
+
+.sport-type-field select {
+  width: 108px;
+}
+
 .reminder-input {
   max-width: 215px;
 }
@@ -306,6 +461,19 @@ defineExpose({ focus: () => inputRef.value?.focus() })
   background: var(--surface-2);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
+}
+
+.draft-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 10px;
+  color: var(--ink-2);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-glow);
+  border-radius: var(--radius-sm);
+  font-size: 12px;
 }
 
 .link-chip {

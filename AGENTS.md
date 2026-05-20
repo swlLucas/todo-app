@@ -6,7 +6,8 @@
 
 ## 协作约定
 
-- 本项目会与 Claude Code 同步开发；每次更新项目代码、配置、数据库迁移、部署流程或重要开发约定时，必须同步更新 `CLAUDE.md`，确保 Claude Code 侧上下文保持一致。
+- 本项目会与 Claude Code 同步开发；每次更新项目代码、配置、数据库迁移、部署流程或重要开发约定时，必须同步更新 `AGENTS.md` 和 `CLAUDE.md`，确保两侧上下文保持一致。
+- Codex 配置位于 `C:\Users\17826\.codex\`，默认使用 `gpt-5.5` 模型；Codex 和 Claude Code 通过 git 共享代码，通过各自的 `AGENTS.md` / `CLAUDE.md` 共享项目上下文。
 
 ## 技术栈
 
@@ -42,8 +43,8 @@
 - 时区固定为 `Asia/Shanghai`
 - 服务器地址：**115.190.233.2**
 - 前端访问：http://115.190.233.2:3000
-- API 地址：http://115.190.233.2:8080/api
-- 健康检查：http://115.190.233.2:8080/api/health
+- API 地址：http://115.190.233.2:3000/api（经前端 nginx 反代到后端容器；后端 8080 端口未映射到宿主机）
+- 健康检查：http://115.190.233.2:3000/api/health
 - SSH/管理：通过服务器 IP `115.190.233.2` 连接
 
 ---
@@ -59,6 +60,7 @@ todo-v4.1/
 ├── upgrade-roles.sql                  # 数据库迁移脚本
 ├── upgrade-v3.8.sql                   # v3.8 全文搜索基础设施迁移（tsvector + pg_trgm）
 ├── upgrade-v4.3.sql                   # 公众号支持（user_wechat_bindings.app_type 列）
+├── upgrade-v4.5.sql                   # 运动类型分类（tasks/task_templates.sport_type）
 │
 ├── todo-backend/                      # Spring Boot 后端
 │   ├── Dockerfile                     # 多阶段构建→生产镜像
@@ -739,7 +741,7 @@ qmd embed
 3. [ ] 后端测试通过：`cd todo-backend && mvn test`
 4. [ ] 前端构建通过：`cd todo-vue && npm run build`
 5. [ ] 运行部署：`.\deploy.ps1 -Version vX.Y.Z`
-6. [ ] 验证线上：`curl http://115.190.233.2:8080/api/health`
+6. [ ] 验证线上：`curl http://115.190.233.2:3000/api/health`
 7. [ ] 推送 tag：`git push origin main --tags`（如有 remote）
 
 ### 常用 Git 操作
@@ -781,3 +783,43 @@ git tag -a v4.2.0 -m "..."    # 创建带注释的 tag
 2. 创建 Mapper 接口（`mapper/`），继承 `BaseMapper`
 3. 在 `schema.sql` 中添加 DDL
 4. 确认 `MybatisPlusConfig` 的分页/自动填充/逻辑删除配置覆盖新实体
+
+---
+
+## 改进计划（v4.3.2 评估，2026-05-20）
+
+基于全量代码扫描，按优先级排列的待处理项。
+
+### P0 — Bug & 安全（必须修复）
+
+| # | 问题 | 影响文件 |
+|---|------|---------|
+| 1 | **文件预签名无所有权校验** — 已修复：按当前用户 + 未删除任务校验 `task_images.url` 后才生成预签名 URL | `FileController.presign()`、`TaskImageMapper.countOwnedActiveByUrl()` |
+| 2 | **JWT 黑名单无 TTL** — 已确认当前实现会按 access token 剩余有效期设置 Redis TTL，并由测试覆盖 | `AuthService.logout()` |
+| 3 | **软删除未级联** — 已修复：普通删除进入回收站，手动清空或 30 天过期 purge 时同步清理子任务/图片/链接/标签关联 | `TaskMutationService`、`ReminderScheduler` |
+| 4 | **冰淇淋常数重复定义** — 已修复：统一为 `AppConstants.MINUTES_PER_ICECREAM` | `TaskMutationService`、`TemplateService`、`DataService`、`AppConstants.java` |
+
+### P1 — 高价值改进
+
+- **任务拖拽排序**：已实现；Task 表加 `sort_order` 字段，首页同日期任务支持原生拖拽排序，后端 `PATCH /tasks/reorder` 持久化顺序。
+- **任务优先级**（low/medium/high/urgent）：已实现；TaskItem 左边框配色 + 优先级徽标，TaskCompose/编辑态可选择优先级。
+- **任务回收站**：已实现；30 天恢复窗口 + `@Scheduled` 定期硬删除；新增 `GET /tasks/trash`、`DELETE /tasks/trash/purge`，首页有回收站入口。
+- **模板每日自动生成**：已实现；`ReminderScheduler` 加 `@Scheduled(cron = "0 5 0 * * *")` 为所有启用用户执行 generateToday。
+
+### P2 — 体验优化
+
+- **URL 状态持久化**：已实现；Vue Router query 同步首页 `date`、`filter`、`tagId`，刷新或分享链接后恢复当前任务视图。
+- **快捷键**：已实现；新增 `composables/useHotkeys.ts`，首页支持 `Ctrl+K` 搜索、`Ctrl+Enter` 提交任务草稿、`D` 跳今日。
+- **任务草稿自动保存**：已实现；`localStorage` 缓存 TaskCompose 文本、日期、运动、提醒、优先级、标签和链接草稿，下次打开恢复提示。
+- **用户设置页**：新建 `views/SettingsView.vue`，路由 `/settings`，集成改密码 + 微信绑定/解绑入口（后端接口已存在）
+- **管理后台增强**：系统总览统计（总用户/任务/今日活跃）+ 通知广播（向所有用户发 SYSTEM 通知）
+- **邮件降级提示**：保留开发模式返回 `resetUrl` 的现有行为；生产环境需开启 `MAIL_ENABLED=true` 由 SMTP 发送邮件
+
+### P3 — 新功能
+
+- **任务重复周期**：Task 加 `recurrence` 字段，完成后自动在下个周期创建新任务
+- **运动类型分类**：已实现；Task / TaskTemplate 加 `sport_type` 字段，新增/编辑/模板/复制/导入导出均保留分类，前端支持跑步、步行、骑行、力量、游泳、瑜伽、球类、其他，统计页按类型展示运动分布。
+- **日历视图年月快速跳转**：已实现；`CalendarView.vue` 顶部新增年份/月选择器和跳转按钮，切换后加载对应月份并选中 1 日。
+- **CSV 导出入口**：`DataModal.vue` 加 CSV 导出按钮（后端 `DataController` 已实现）
+- **PWA 离线支持**：Vite PWA 插件 + Service Worker（微信 WebView 兼容性需测试）
+- **Prometheus metrics**：`pom.xml` 加 `micrometer-registry-prometheus`，暴露 `/actuator/prometheus`

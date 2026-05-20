@@ -187,12 +187,13 @@ function downloadText(content: string, filename: string, mime: string) {
 }
 
 function toCsv(data: JsonExport): string {
-  const header = 'text,taskDate,done,isSports,calories,duration,tags,createdAt'
+  const header = 'text,taskDate,done,isSports,sportType,calories,duration,tags,createdAt'
   const rows = data.tasks.map(t => [
     csvCell(t.text),
     t.taskDate ?? '',
     t.done ? 'true' : 'false',
     t.isSports ? 'true' : 'false',
+    t.sportType ?? '',
     t.calories ?? '',
     t.duration ?? '',
     csvCell(t.tags.join(';')),

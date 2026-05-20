@@ -1,9 +1,12 @@
 import { request } from './http'
-import type { AdminUser } from '@/types'
+import type { AdminBroadcastResult, AdminDashboardSummary, AdminUser } from '@/types'
 
 export const adminApi = {
   listUsers: () =>
     request<AdminUser[]>('/admin/users'),
+
+  dashboard: () =>
+    request<AdminDashboardSummary>('/admin/dashboard'),
 
   updateRole: (userId: number, role: 'admin' | 'user' | 'guest') =>
     request<void>(`/admin/users/${userId}/role`, {
@@ -24,5 +27,11 @@ export const adminApi = {
     request<void>('/admin/settings/registration', {
       method: 'PATCH',
       body: JSON.stringify(patch),
+    }),
+
+  broadcast: (title: string, content: string) =>
+    request<AdminBroadcastResult>('/admin/notifications/broadcast', {
+      method: 'POST',
+      body: JSON.stringify({ title, content }),
     }),
 }

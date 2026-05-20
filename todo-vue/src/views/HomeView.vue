@@ -224,6 +224,7 @@
           <div class="input-group input-group-sm mb-2">
             <span class="input-group-text bg-white"><i class="bi bi-search text-muted"></i></span>
             <input v-model="searchInput"
+                   ref="searchInputRef"
                    type="text" class="form-control"
                    placeholder="搜索任务内容（关键词搜索时忽略日期）"
                    @input="onSearchInput" />
@@ -282,6 +283,32 @@
                       @click="onClearCompleted">
                 <i class="bi bi-trash3 me-1"></i>清除已完成 ({{ taskStore.doneCount }})
               </button>
+              <button class="btn btn-sm"
+                      :class="showTrash ? 'btn-dark' : 'btn-outline-dark'"
+                      @click="toggleTrash">
+                <i class="bi bi-archive me-1"></i>回收站
+              </button>
+            </div>
+          </div>
+
+          <div v-if="showTrash" class="card border-0 shadow-sm mb-3">
+            <div class="card-header bg-white d-flex align-items-center justify-content-between">
+              <span class="fw-semibold" style="font-size:13px;"><i class="bi bi-archive me-2"></i>回收站</span>
+              <button class="btn btn-sm btn-outline-danger" :disabled="!taskStore.trash.length" @click="onPurgeTrash">
+                <i class="bi bi-trash3 me-1"></i>清空
+              </button>
+            </div>
+            <div class="card-body p-0">
+              <div v-if="!taskStore.trash.length" class="text-center py-4 text-muted" style="font-size:13px;">回收站为空</div>
+              <div v-for="t in taskStore.trash" :key="t.id" class="trash-row d-flex align-items-center justify-content-between gap-2">
+                <div class="min-w-0">
+                  <div class="text-truncate fw-medium" style="font-size:13px;">{{ t.text }}</div>
+                  <div class="text-muted font-mono" style="font-size:11px;">{{ t.taskDate ?? '未设置日期' }}</div>
+                </div>
+                <button class="btn btn-sm btn-outline-dark" @click="onRestoreFromTrash(t.id)">
+                  <i class="bi bi-arrow-counterclockwise me-1"></i>恢复
+                </button>
+              </div>
             </div>
           </div>
 
@@ -416,6 +443,7 @@
                     :select-mode="selectMode"
                     :selected="selectedIds.has(task.id)"
                     :readonly="authStore.isGuest"
+                    :draggable="false"
                     @toggle="onToggle"
                     @delete="onDelete"
                     @update="onUpdate"
@@ -471,7 +499,7 @@
 
               <!-- 该日期的任务列表 -->
               <TransitionGroup name="task-list" tag="div" class="ps-0">
-                <TaskItem
+                  <TaskItem
                   v-for="(task, i) in group.items"
                   :key="task.id"
                   :task="task"
@@ -480,6 +508,8 @@
                   :select-mode="selectMode"
                   :selected="selectedIds.has(task.id)"
                   :readonly="authStore.isGuest"
+                  :draggable="canDragGroup(group.items)"
+                  :is-dragging="draggingTaskId === task.id"
                   @toggle="onToggle"
                   @delete="onDelete"
                   @update="onUpdate"
@@ -487,6 +517,10 @@
                   @select-toggle="onSelectToggle"
                   @tag-click="onTagClickInTask"
                   @lightbox="lightboxUrl = $event"
+                  @drag-start="onDragStart"
+                  @drag-over="onDragOver"
+                  @drag-end="onDragEnd"
+                  @drop="onTaskDrop(group.items, $event)"
                 />
               </TransitionGroup>
             </div>
@@ -671,6 +705,7 @@ import { taskApi } from '@/api/task'
 import { useAnimeStore } from '@/stores/anime'
 import { useToast } from '@/components/useToast'
 import { Modal } from 'bootstrap'
+import { useHotkeys } from '@/composables/useHotkeys'
 import Masthead from '@/components/Masthead.vue'
 import TaskCompose from '@/components/TaskCompose.vue'
 import TaskItem from '@/components/TaskItem.vue'
@@ -680,7 +715,7 @@ import TagChip from '@/components/TagChip.vue'
 import TagManagerModal from '@/components/TagManagerModal.vue'
 import DataModal from '@/components/DataModal.vue'
 import TemplateManagerModal from '@/components/TemplateManagerModal.vue'
-import type { FilterType, CreateTaskRequest, UpdateTaskRequest, DayStats } from '@/types'
+import type { FilterType, CreateTaskRequest, UpdateTaskRequest, DayStats, SportType, TaskPriority } from '@/types'
 
 const router    = useRouter()
 const authStore = useAuthStore()
@@ -691,6 +726,7 @@ const { show: showToast, showWithAction } = useToast()
 
 const lightboxUrl      = ref<string | null>(null)
 const composeRef       = ref<InstanceType<typeof TaskCompose>>()
+const searchInputRef   = ref<HTMLInputElement>()
 const dateSearch       = ref('')
 const todayStr         = new Date().toISOString().slice(0, 10)
 const copyTaskId       = ref<number | null>(null)
@@ -700,6 +736,10 @@ const totalSportsStats = ref<DayStats | null>(null)
 const showTotalSports  = ref(false)
 const avatarInput      = ref<HTMLInputElement>()
 const avatarUploading  = ref(false)
+const showTrash        = ref(false)
+const draggingTaskId   = ref<number | null>(null)
+const route = useRoute()
+const validFilters: FilterType[] = ['all', 'active', 'done']
 
 async function onAvatarChange(e: Event) {
   const file = (e.target as HTMLInputElement).files?.[0]
@@ -729,6 +769,86 @@ function clearSearch() {
   searchInput.value = ''
   taskStore.setKeyword('')
 }
+
+function firstQueryValue(value: unknown) {
+  return Array.isArray(value) ? value[0] : value
+}
+
+function queryString(value: unknown) {
+  const first = firstQueryValue(value)
+  return typeof first === 'string' ? first : undefined
+}
+
+function queryDate(value: unknown) {
+  const date = queryString(value)
+  return date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : undefined
+}
+
+function queryFilter(value: unknown): FilterType {
+  const filter = queryString(value)
+  return validFilters.includes(filter as FilterType) ? filter as FilterType : 'all'
+}
+
+function queryTagId(value: unknown) {
+  const tag = queryString(value)
+  if (!tag) return null
+  const parsed = Number(tag)
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : null
+}
+
+function applyHomeQuery() {
+  const nextDate = queryDate(route.query.date) ?? todayStr
+  const nextFilter = queryFilter(route.query.filter)
+  const nextTagId = queryTagId(route.query.tagId)
+  const changed = taskStore.selectedDate !== nextDate
+    || taskStore.filter !== nextFilter
+    || taskStore.filterTagId !== nextTagId
+  taskStore.selectedDate = nextDate
+  taskStore.filter = nextFilter
+  taskStore.filterTagId = nextTagId
+  return changed
+}
+
+function syncHomeQuery() {
+  if (route.path !== '/') return
+  const next: Record<string, string> = {}
+  if (taskStore.selectedDate && taskStore.selectedDate !== todayStr) next.date = taskStore.selectedDate
+  if (taskStore.filter !== 'all') next.filter = taskStore.filter
+  if (taskStore.filterTagId != null) next.tagId = String(taskStore.filterTagId)
+  const current = route.query
+  if (
+    queryString(current.date) === next.date
+    && queryString(current.filter) === next.filter
+    && queryString(current.tagId) === next.tagId
+  ) return
+  router.replace({ path: '/', query: next })
+}
+
+function goToday() {
+  taskStore.setSelectedDate(todayStr)
+}
+
+useHotkeys([
+  {
+    key: 'k',
+    ctrl: true,
+    allowInInput: true,
+    handler: () => {
+      searchInputRef.value?.focus()
+      searchInputRef.value?.select()
+    }
+  },
+  {
+    key: 'Enter',
+    ctrl: true,
+    allowInInput: true,
+    handler: () => composeRef.value?.submit()
+  },
+  {
+    key: 'd',
+    handler: goToday
+  }
+])
 
 /** 将搜索结果按日期分组（全文搜索模式） */
 const searchGroupedByDate = computed(() => {
@@ -811,8 +931,8 @@ onMounted(() => {
   resetIdleTimer()
   IDLE_EVENTS.forEach(e => window.addEventListener(e, resetIdleTimer, { passive: true }))
   // 默认只显示今天的任务
-  const today = new Date().toISOString().slice(0, 10)
-  taskStore.setSelectedDate(today)
+  applyHomeQuery()
+  taskStore.fetchTasks()
   taskStore.fetchDates()
   tagStore.fetchAll()
   loadDayStats()
@@ -825,7 +945,6 @@ onUnmounted(() => {
   IDLE_EVENTS.forEach(e => window.removeEventListener(e, resetIdleTimer))
 })
 
-const route = useRoute()
 watch(() => route.path, (path) => {
   if (path === '/') {
     taskStore.fetchTasks()
@@ -836,6 +955,16 @@ watch(() => route.path, (path) => {
 
 watch(() => taskStore.selectedDate, (date) => {
   loadDayStats(date ?? undefined)
+})
+
+watch(
+  () => [taskStore.selectedDate, taskStore.filter, taskStore.filterTagId] as const,
+  syncHomeQuery
+)
+
+watch(() => route.query, () => {
+  if (route.path !== '/') return
+  if (applyHomeQuery()) taskStore.fetchTasks()
 })
 
 // -------- 日期工具 --------
@@ -879,8 +1008,9 @@ function onDateSearch() {
 // -------- 任务操作 --------
 function onAddTask(payload: {
 	  text: string; taskDate: string
-	  isSports: boolean; calories?: number; duration?: number
+	  isSports: boolean; sportType?: SportType; calories?: number; duration?: number
 	  remindAt?: string; reminderEnabled?: boolean
+    priority: TaskPriority
 	  images: CreateTaskRequest['images']; links: CreateTaskRequest['links']
   tagIds: number[]
 }) {
@@ -888,8 +1018,10 @@ function onAddTask(payload: {
     text:     payload.text,
     taskDate: payload.taskDate,
     isSports: payload.isSports,
+    sportType: payload.sportType,
 	    calories: payload.calories,
 	    duration: payload.duration,
+	    priority: payload.priority,
 	    remindAt: payload.remindAt,
 	    reminderEnabled: payload.reminderEnabled,
 	    images:   payload.images,
@@ -933,10 +1065,12 @@ function onDelete(id: number) {
 function onUpdate(id: number, payload: {
   text: string
 	  isSports: boolean
+	  sportType?: SportType
 	  calories?: number
 	  duration?: number
 	  remindAt?: string
 	  reminderEnabled?: boolean
+    priority: TaskPriority
 	  images: UpdateTaskRequest['images']
   links: UpdateTaskRequest['links']
   tagIds: number[]
@@ -944,8 +1078,10 @@ function onUpdate(id: number, payload: {
   taskStore.updateTask(id, {
     text:     payload.text,
     isSports: payload.isSports,
+    sportType: payload.sportType,
 	    calories: payload.calories,
 	    duration: payload.duration,
+	    priority: payload.priority,
 	    remindAt: payload.remindAt,
 	    reminderEnabled: payload.reminderEnabled,
 	    images:   payload.images,
@@ -966,6 +1102,67 @@ function onClearCompleted() {
   }).catch((e: unknown) => {
     showToast(e instanceof Error ? e.message : '清除失败', 'error')
   })
+}
+
+async function toggleTrash() {
+  showTrash.value = !showTrash.value
+  if (showTrash.value) await taskStore.fetchTrash()
+}
+
+async function onRestoreFromTrash(id: number) {
+  try {
+    await taskStore.restoreTask(id)
+    await taskStore.fetchTrash()
+    showToast('已恢复')
+  } catch (e: unknown) {
+    showToast(e instanceof Error ? e.message : '恢复失败', 'error')
+  }
+}
+
+async function onPurgeTrash() {
+  if (!confirm(`确定永久删除回收站中的 ${taskStore.trash.length} 条任务？`)) return
+  try {
+    const n = await taskStore.purgeTrash()
+    showToast(`已永久删除 ${n} 条`)
+  } catch (e: unknown) {
+    showToast(e instanceof Error ? e.message : '清空失败', 'error')
+  }
+}
+
+function canDragGroup(items: { id: number }[]) {
+  return !authStore.isGuest && !selectMode.value && !taskStore.keyword.trim() && items.length > 1
+}
+
+function onDragStart(id: number) {
+  draggingTaskId.value = id
+}
+
+function onDragOver(id: number) {
+  if (draggingTaskId.value && draggingTaskId.value !== id) {
+    // hover state is intentionally implicit; drop performs the actual reorder.
+  }
+}
+
+function onDragEnd() {
+  draggingTaskId.value = null
+}
+
+async function onTaskDrop(items: { id: number }[], targetId: number) {
+  const sourceId = draggingTaskId.value
+  draggingTaskId.value = null
+  if (!sourceId || sourceId === targetId) return
+  const ids = items.map(t => t.id)
+  const from = ids.indexOf(sourceId)
+  const to = ids.indexOf(targetId)
+  if (from < 0 || to < 0) return
+  ids.splice(to, 0, ids.splice(from, 1)[0])
+  try {
+    await taskStore.reorderTasks(ids)
+    showToast('排序已更新')
+  } catch (e: unknown) {
+    showToast(e instanceof Error ? e.message : '排序失败', 'error')
+    taskStore.fetchTasks()
+  }
 }
 
 // -------- 复制 / 标签 / 批量 --------
@@ -1093,6 +1290,11 @@ function logout() {
 .task-list-enter-active, .task-list-leave-active { transition: all 0.2s ease; }
 .task-list-enter-from { opacity: 0; transform: translateY(-8px); }
 .task-list-leave-to   { opacity: 0; transform: translateX(20px); }
+
+.trash-row {
+  padding: 10px 14px;
+  border-top: 1px solid var(--border);
+}
 
 /* 日期按钮 */
 .date-btn {

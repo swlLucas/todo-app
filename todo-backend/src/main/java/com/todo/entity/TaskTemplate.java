@@ -24,6 +24,8 @@ public class TaskTemplate {
     @Builder.Default
     private Boolean isSports = false;
 
+    private String sportType;
+
     private Integer calories;
 
     private Integer duration;

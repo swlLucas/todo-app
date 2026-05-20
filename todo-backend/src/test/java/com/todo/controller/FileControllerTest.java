@@ -15,6 +15,7 @@ import com.todo.mapper.TaskTemplateMapper;
 import com.todo.mapper.UserMapper;
 import com.todo.mapper.UserWechatBindingMapper;
 import com.todo.mapper.UserWechatSubscriptionMapper;
+import com.todo.security.AuthUser;
 import com.todo.security.JwtUtil;
 import com.todo.service.FileStorageService;
 import org.junit.jupiter.api.Test;
@@ -24,6 +25,8 @@ import org.springframework.context.annotation.Import;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -34,6 +37,7 @@ import java.util.Map;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest(FileController.class)
@@ -120,14 +124,33 @@ class FileControllerTest {
     @Test
     @WithMockUser(roles = "USER")
     void presign_validUrl_returnsPresignedUrl() throws Exception {
+        when(taskImageMapper.countOwnedActiveByUrl("https://oss.example.com/photo.jpg", 100L))
+                .thenReturn(1);
         when(fileStorageService.generatePresignedUrl("https://oss.example.com/photo.jpg"))
                 .thenReturn("https://oss.example.com/photo.jpg?signature=abc");
 
         mockMvc.perform(post("/files/presign")
+                        .with(authentication(authUser()))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of("url", "https://oss.example.com/photo.jpg"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.url").value("https://oss.example.com/photo.jpg?signature=abc"));
+    }
+
+    @Test
+    @WithMockUser(roles = "USER")
+    void presign_unownedUrl_returns403() throws Exception {
+        when(taskImageMapper.countOwnedActiveByUrl("https://oss.example.com/photo.jpg", 100L))
+                .thenReturn(0);
+
+        mockMvc.perform(post("/files/presign")
+                        .with(authentication(authUser()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("url", "https://oss.example.com/photo.jpg"))))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value("无权访问该文件"));
+
+        verify(fileStorageService, never()).generatePresignedUrl(anyString());
     }
 
     @Test
@@ -161,5 +184,12 @@ class FileControllerTest {
                 "file", "photo.jpg", "image/jpeg", new byte[1024]);
         mockMvc.perform(multipart("/files/upload").file(file))
                 .andExpect(status().isForbidden());
+    }
+
+    private UsernamePasswordAuthenticationToken authUser() {
+        return new UsernamePasswordAuthenticationToken(
+                new AuthUser(100L, "testuser", "user"),
+                null,
+                List.of(new SimpleGrantedAuthority("ROLE_USER")));
     }
 }

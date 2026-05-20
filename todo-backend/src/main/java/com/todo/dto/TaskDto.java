@@ -29,6 +29,9 @@ public class TaskDto {
         private LocalDate taskDate;
         private Long animeId;
         private Boolean isSports = false;
+        @Size(max = 30)
+        private String sportType;
+        private String priority;
 
         @jakarta.validation.constraints.Min(0)
         private Integer calories;
@@ -57,6 +60,9 @@ public class TaskDto {
         private LocalDate taskDate;
         private Long animeId;
         private Boolean isSports;
+        @Size(max = 30)
+        private String sportType;
+        private String priority;
 
         @jakarta.validation.constraints.Min(0)
         private Integer calories;
@@ -112,8 +118,11 @@ public class TaskDto {
         private AnimeInfo anime;
         private Integer iceCream;
         private Boolean isSports;
+        private String sportType;
         private Integer calories;
         private Integer duration;
+        private String priority;
+        private Integer sortOrder;
         private LocalDateTime remindAt;
         private LocalDateTime remindedAt;
         private Boolean reminderEnabled;
@@ -132,8 +141,11 @@ public class TaskDto {
                     .animeId(t.getAnimeId())
                     .iceCream(t.getIceCream())
                     .isSports(Boolean.TRUE.equals(t.getIsSports()))
+                    .sportType(t.getSportType())
                     .calories(t.getCalories())
                     .duration(t.getDuration())
+                    .priority(t.getPriority())
+                    .sortOrder(t.getSortOrder())
                     .remindAt(t.getRemindAt())
                     .remindedAt(t.getRemindedAt())
                     .reminderEnabled(Boolean.TRUE.equals(t.getReminderEnabled()))
@@ -223,6 +235,12 @@ public class TaskDto {
 
         private LocalDate newDate;
         private Long tagId;
+    }
+
+    @Data
+    public static class ReorderRequest {
+        @jakarta.validation.constraints.NotEmpty
+        private List<Long> taskIds;
     }
 
     @Data

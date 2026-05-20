@@ -58,6 +58,14 @@ public class TaskQueryService {
         return resp;
     }
 
+    public List<TaskDto.TaskResponse> trash(Long userId) {
+        List<TaskDto.TaskResponse> items = taskMapper.selectTrashWithAttachments(userId).stream()
+                .map(t -> enrichAnime(TaskDto.TaskResponse.from(t)))
+                .toList();
+        attachTags(items);
+        return items;
+    }
+
     public List<LocalDate> listDates(Long userId) {
         return taskMapper.selectDistinctDates(userId);
     }

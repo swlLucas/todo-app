@@ -95,6 +95,16 @@ public class AuthDto {
     }
 
     @Data
+    public static class ChangePasswordRequest {
+        @NotBlank
+        private String oldPassword;
+
+        @NotBlank
+        @Size(min = 6, max = 50)
+        private String newPassword;
+    }
+
+    @Data
     public static class AvatarUpdateRequest {
         @NotBlank
         private String avatarUrl;

@@ -24,16 +24,16 @@
           <div class="card border-0 shadow-sm">
             <div class="card-body p-3">
               <div class="font-mono mb-1" style="font-size:10px;letter-spacing:.1em;color:var(--ink-3);">总用户</div>
-              <div style="font-size:2rem;font-weight:700;font-family:var(--font-head);color:var(--ink);">{{ users.length }}</div>
+              <div style="font-size:2rem;font-weight:700;font-family:var(--font-head);color:var(--ink);">{{ dashboard?.totalUsers ?? users.length }}</div>
             </div>
           </div>
         </div>
         <div class="col-6 col-md-3">
           <div class="card border-0 shadow-sm">
             <div class="card-body p-3">
-              <div class="font-mono mb-1" style="font-size:10px;letter-spacing:.1em;color:var(--ink-3);">管理员</div>
+              <div class="font-mono mb-1" style="font-size:10px;letter-spacing:.1em;color:var(--ink-3);">总任务</div>
               <div style="font-size:2rem;font-weight:700;font-family:var(--font-head);color:var(--accent);">
-                {{ users.filter(u => u.role === 'admin').length }}
+                {{ dashboard?.totalTasks ?? '—' }}
               </div>
             </div>
           </div>
@@ -41,9 +41,9 @@
         <div class="col-6 col-md-3">
           <div class="card border-0 shadow-sm">
             <div class="card-body p-3">
-              <div class="font-mono mb-1" style="font-size:10px;letter-spacing:.1em;color:var(--ink-3);">已禁用</div>
+              <div class="font-mono mb-1" style="font-size:10px;letter-spacing:.1em;color:var(--ink-3);">今日活跃</div>
               <div style="font-size:2rem;font-weight:700;font-family:var(--font-head);color:#e05c5c;">
-                {{ users.filter(u => !u.enabled).length }}
+                {{ dashboard?.todayActiveUsers ?? '—' }}
               </div>
             </div>
           </div>
@@ -56,6 +56,34 @@
                 {{ inviteCodes.filter(c => !c.used && !c.expired).length }}
               </div>
             </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== 系统通知 ===== -->
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header py-3">
+          <span style="font-weight:600;font-size:14px;">
+            <i class="bi bi-megaphone me-2" style="color:var(--accent);"></i>系统通知广播
+          </span>
+        </div>
+        <div class="card-body p-4">
+          <div class="row g-3">
+            <div class="col-12 col-md-4">
+              <label class="font-mono mb-1" style="font-size:10px;color:var(--ink-3);display:block;">标题</label>
+              <input v-model="broadcastTitle" class="form-control form-control-sm" maxlength="80" placeholder="系统通知" />
+            </div>
+            <div class="col-12 col-md-8">
+              <label class="font-mono mb-1" style="font-size:10px;color:var(--ink-3);display:block;">内容</label>
+              <textarea v-model="broadcastContent" class="form-control form-control-sm" rows="3" maxlength="500" placeholder="将发送给所有启用用户"></textarea>
+            </div>
+          </div>
+          <div class="d-flex align-items-center justify-content-between gap-3 mt-3 flex-wrap">
+            <span class="font-mono" style="font-size:12px;color:var(--ink-3);">{{ broadcastMsg }}</span>
+            <button class="btn btn-sm btn-dark" :disabled="broadcasting || !broadcastTitle || !broadcastContent" @click="sendBroadcast">
+              <span v-if="broadcasting" class="spinner-border spinner-border-sm me-1"></span>
+              发送广播
+            </button>
           </div>
         </div>
       </div>
@@ -360,10 +388,11 @@ import { useAuthStore } from '@/stores/auth'
 import { adminApi } from '@/api/admin'
 import { inviteCodeApi } from '@/api/inviteCode'
 import { auditApi } from '@/api/audit'
-import type { AdminUser, InviteCode, AuditLog } from '@/types'
+import type { AdminDashboardSummary, AdminUser, InviteCode, AuditLog } from '@/types'
 
 const authStore   = useAuthStore()
 const users       = ref<AdminUser[]>([])
+const dashboard   = ref<AdminDashboardSummary | null>(null)
 const loading     = ref(false)
 const updating    = ref<number | null>(null)
 const regOpen     = ref(true)
@@ -386,16 +415,24 @@ const auditSize   = 50
 const auditTotal  = ref(0)
 const auditFilter = ref('')
 
+// 系统通知
+const broadcastTitle = ref('')
+const broadcastContent = ref('')
+const broadcasting = ref(false)
+const broadcastMsg = ref('')
+
 async function loadUsers() {
   loading.value = true
   try {
-    const [userList, regStatus] = await Promise.all([
+    const [userList, regStatus, dashboardSummary] = await Promise.all([
       adminApi.listUsers(),
       adminApi.getRegistrationStatus(),
+      adminApi.dashboard(),
     ])
     users.value = userList
     regOpen.value = regStatus.open
     inviteRequired.value = regStatus.inviteRequired
+    dashboard.value = dashboardSummary
   } finally {
     loading.value = false
   }
@@ -499,6 +536,22 @@ async function loadAuditLogs(page = 1) {
     auditTotal.value = result.total
   } finally {
     auditLoading.value = false
+  }
+}
+
+async function sendBroadcast() {
+  if (!confirm(`确定向所有启用用户发送「${broadcastTitle.value}」？`)) return
+  broadcasting.value = true
+  broadcastMsg.value = ''
+  try {
+    const result = await adminApi.broadcast(broadcastTitle.value, broadcastContent.value)
+    broadcastMsg.value = `已发送给 ${result.sent} 位用户`
+    broadcastTitle.value = ''
+    broadcastContent.value = ''
+  } catch (e) {
+    broadcastMsg.value = e instanceof Error ? e.message : '广播发送失败'
+  } finally {
+    broadcasting.value = false
   }
 }
 

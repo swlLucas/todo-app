@@ -34,6 +34,7 @@ public class StatsService {
         StatsDto.Sports sportsAgg = taskMapper.selectSportsSummary(userId, since);
         if (sportsAgg == null) sportsAgg = StatsDto.Sports.builder().build();
         sportsAgg.setDaily(taskMapper.selectDailySports(userId, since));
+        sportsAgg.setByType(taskMapper.selectSportsByType(userId, since));
 
         // ── 热力图（始终从注册日起，generate_series 自动填充缺失日期） ──
         List<StatsDto.DailyTaskCount> allDaily = taskMapper.selectDailyTaskCounts(userId, registeredOn);

@@ -21,7 +21,7 @@
 
     <div class="actions">
       <span class="date-text">{{ dateStr }}</span>
-      <span class="user-chip" :title="'当前用户: ' + username">{{ username.charAt(0).toUpperCase() }}</span>
+      <RouterLink to="/settings" class="user-chip" :title="'设置: ' + username">{{ username.charAt(0).toUpperCase() }}</RouterLink>
       <button class="icon-btn" @click="themeStore.toggle()" :title="themeStore.theme === 'dark' ? '切换到浅色' : '切换到深色'">
         <i :class="themeStore.theme === 'dark' ? 'bi bi-sun' : 'bi bi-moon'"></i>
       </button>
@@ -179,6 +179,7 @@ const dateStr = computed(() =>
   border-radius: 999px;
   font-size: 12px;
   font-weight: 700;
+  text-decoration: none;
 }
 
 .icon-btn {

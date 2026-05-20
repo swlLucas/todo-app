@@ -23,6 +23,17 @@ public class AdminController {
         return ApiResponse.success(adminService.listAllUsers());
     }
 
+    @GetMapping("/dashboard")
+    public ApiResponse<AdminDto.DashboardSummary> dashboard() {
+        return ApiResponse.success(adminService.dashboardSummary());
+    }
+
+    @PostMapping("/notifications/broadcast")
+    public ApiResponse<AdminDto.BroadcastResult> broadcast(@RequestBody AdminDto.BroadcastRequest req) {
+        int sent = adminService.broadcastSystemNotification(req.getTitle(), req.getContent());
+        return ApiResponse.success("通知已广播", new AdminDto.BroadcastResult(sent));
+    }
+
     @PatchMapping("/users/{userId}/role")
     public ApiResponse<Void> updateRole(
             @PathVariable Long userId,

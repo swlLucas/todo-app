@@ -1,15 +1,19 @@
 package com.todo.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.todo.dto.AdminDto;
 import com.todo.dto.AuthDto;
+import com.todo.entity.Task;
 import com.todo.entity.User;
 import com.todo.exception.BusinessException;
 import com.todo.exception.NotFoundException;
+import com.todo.mapper.TaskMapper;
 import com.todo.mapper.UserMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -20,6 +24,9 @@ public class AdminService {
     public static final String DISABLED_USERS_KEY = "app:disabled:users";
 
     private final UserMapper userMapper;
+    private final TaskMapper taskMapper;
+    private final NotificationService notificationService;
+    private final SseService sseService;
     private final StringRedisTemplate redis;
     private final AuditService auditService;
 
@@ -67,5 +74,36 @@ public class AdminService {
         redis.opsForSet().remove(DISABLED_USERS_KEY, userId.toString());
         auditService.log(null, null, "USER_ENABLE", "USER", userId,
                 "{\"target\":\"" + user.getUsername() + "\"}", null);
+    }
+
+    public AdminDto.DashboardSummary dashboardSummary() {
+        long totalUsers = userMapper.selectCount(null);
+        long enabledUsers = userMapper.selectCount(new LambdaQueryWrapper<User>()
+                .and(w -> w.eq(User::getEnabled, true).or().isNull(User::getEnabled)));
+        long totalTasks = taskMapper.selectCount(new LambdaQueryWrapper<Task>().eq(Task::getDeleted, 0));
+        long todayActiveUsers = taskMapper.selectList(new LambdaQueryWrapper<Task>()
+                        .select(Task::getUserId)
+                        .eq(Task::getDeleted, 0)
+                        .eq(Task::getTaskDate, LocalDate.now()))
+                .stream()
+                .map(Task::getUserId)
+                .distinct()
+                .count();
+        return new AdminDto.DashboardSummary(
+                totalUsers, enabledUsers, totalUsers - enabledUsers, totalTasks, todayActiveUsers);
+    }
+
+    public int broadcastSystemNotification(String title, String content) {
+        if (title == null || title.isBlank()) throw new BusinessException("通知标题不能为空");
+        if (content == null || content.isBlank()) throw new BusinessException("通知内容不能为空");
+        List<User> activeUsers = userMapper.selectList(new LambdaQueryWrapper<User>()
+                .and(w -> w.eq(User::getEnabled, true).or().isNull(User::getEnabled)));
+        for (User user : activeUsers) {
+            notificationService.save(user.getId(), "SYSTEM", title.trim(), content.trim(), null);
+            sseService.push(user.getId(), "notification", "{\"type\":\"SYSTEM\"}");
+        }
+        auditService.log(null, null, "SYSTEM_BROADCAST", "NOTIFICATION", null,
+                "{\"sent\":" + activeUsers.size() + "}", null);
+        return activeUsers.size();
     }
 }

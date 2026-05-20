@@ -240,6 +240,21 @@ public class AuthService {
         log.info("Password reset successful for user: {}", user.getUsername());
     }
 
+    @Transactional
+    public void changePassword(Long userId, AuthDto.ChangePasswordRequest req) {
+        User user = userMapper.selectById(userId);
+        if (user == null) throw new NotFoundException("用户不存在");
+        if (!passwordEncoder.matches(req.getOldPassword(), user.getPassword())) {
+            throw new UnauthorizedException("原密码错误");
+        }
+        userMapper.update(null,
+                new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<User>()
+                        .eq(User::getId, userId)
+                        .set(User::getPassword, passwordEncoder.encode(req.getNewPassword())));
+        redis.delete(REFRESH_KEY + userId);
+        auditService.log(userId, user.getUsername(), "CHANGE_PASSWORD", "USER", userId, null, null);
+    }
+
     /**
      * 微信小程序登录：code 换 openid → 查找或创建用户 → 签发 JWT。
      * 首次登录自动创建账号，后续可在"我的"页面补充邮箱密码以支持 Web 登录。

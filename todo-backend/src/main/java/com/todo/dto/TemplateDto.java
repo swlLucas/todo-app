@@ -21,6 +21,9 @@ public class TemplateDto {
 
         private Boolean isSports = false;
 
+        @Size(max = 30)
+        private String sportType;
+
         @Min(0)
         private Integer calories;
 
@@ -49,6 +52,7 @@ public class TemplateDto {
         private String name;
         private String text;
         private Boolean isSports;
+        private String sportType;
         private Integer calories;
         private Integer duration;
         private String recurrenceType;
@@ -69,6 +73,7 @@ public class TemplateDto {
                     .name(t.getName())
                     .text(t.getText())
                     .isSports(Boolean.TRUE.equals(t.getIsSports()))
+                    .sportType(t.getSportType())
                     .calories(t.getCalories())
                     .duration(t.getDuration())
                     .recurrenceType(t.getRecurrenceType())

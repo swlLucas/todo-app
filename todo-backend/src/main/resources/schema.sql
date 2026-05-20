@@ -26,9 +26,12 @@ CREATE TABLE IF NOT EXISTS tasks (
     task_date  DATE,
     anime_id   BIGINT,
     is_sports  BOOLEAN      NOT NULL DEFAULT false,
+    sport_type VARCHAR(30),
     calories   INT,
     duration   INT,
     ice_cream  INT,
+    priority   VARCHAR(20)  NOT NULL DEFAULT 'medium',
+    sort_order INT          NOT NULL DEFAULT 0,
     remind_at  TIMESTAMP,
     reminded_at TIMESTAMP,
     reminder_enabled BOOLEAN NOT NULL DEFAULT false,
@@ -43,6 +46,7 @@ CREATE INDEX IF NOT EXISTS idx_tasks_user_done ON tasks (user_id, done);
 CREATE INDEX IF NOT EXISTS idx_tasks_deleted   ON tasks (deleted);
 -- 部分索引：只索引未删除数据，体积小、查询更快
 CREATE INDEX IF NOT EXISTS idx_tasks_active    ON tasks (user_id, task_date DESC) WHERE deleted = 0;
+CREATE INDEX IF NOT EXISTS idx_tasks_order     ON tasks (user_id, task_date DESC, sort_order ASC) WHERE deleted = 0;
 CREATE INDEX IF NOT EXISTS idx_tasks_due_reminders ON tasks (remind_at) WHERE reminder_enabled = true AND reminded_at IS NULL AND done = false AND deleted = 0;
 -- GIN 索引：支持 ILIKE 全文搜索走索引（pg_trgm）
 CREATE INDEX IF NOT EXISTS idx_tasks_text_trgm ON tasks USING GIN (text gin_trgm_ops);
@@ -103,6 +107,7 @@ CREATE TABLE IF NOT EXISTS task_templates (
     name            VARCHAR(100)  NOT NULL,
     text            VARCHAR(500)  NOT NULL,
     is_sports       BOOLEAN       NOT NULL DEFAULT false,
+    sport_type      VARCHAR(30),
     calories        INT,
     duration        INT,
     recurrence_type VARCHAR(20)   NOT NULL DEFAULT 'daily',

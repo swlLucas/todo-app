@@ -11,7 +11,7 @@
             <div class="card-body p-4">
               <!-- 月份导航 -->
               <div class="d-flex align-items-center justify-content-between mb-3">
-                <div class="d-flex align-items-center gap-3">
+                <div class="calendar-nav-main d-flex align-items-center gap-3 flex-wrap">
                   <button class="btn btn-sm btn-outline-dark px-2" @click="prevMonth">
                     <i class="bi bi-chevron-left"></i>
                   </button>
@@ -21,6 +21,17 @@
                   <button class="btn btn-sm btn-outline-dark px-2" @click="nextMonth">
                     <i class="bi bi-chevron-right"></i>
                   </button>
+                  <div class="calendar-jump d-flex align-items-center gap-1">
+                    <select v-model.number="jumpYear" class="form-select form-select-sm" title="选择年份">
+                      <option v-for="y in jumpYears" :key="y" :value="y">{{ y }}</option>
+                    </select>
+                    <select v-model.number="jumpMonth" class="form-select form-select-sm" title="选择月份">
+                      <option v-for="m in 12" :key="m" :value="m - 1">{{ m }}月</option>
+                    </select>
+                    <button class="btn btn-sm btn-outline-dark px-2" title="跳转到选择的年月" @click="jumpToMonth">
+                      <i class="bi bi-arrow-right-circle"></i>
+                    </button>
+                  </div>
                 </div>
                 <div class="d-flex align-items-center gap-2">
                   <button class="btn btn-sm" :class="viewMode === 'month' ? 'btn-dark' : 'btn-outline-dark'"
@@ -241,6 +252,8 @@ const lightboxUrl = ref<string | null>(null)
 const today = new Date()
 const year = ref(today.getFullYear())
 const month = ref(today.getMonth()) // 0-based
+const jumpYear = ref(year.value)
+const jumpMonth = ref(month.value)
 const selectedDate = ref<string | null>(null)
 const viewMode = ref<'month' | 'week'>('month')
 
@@ -248,6 +261,12 @@ const viewMode = ref<'month' | 'week'>('month')
 const monthTasks = ref<Task[]>([])
 
 const dayHeaders = ['一', '二', '三', '四', '五', '六', '日']
+const jumpYears = computed(() => {
+  const current = new Date().getFullYear()
+  const start = Math.min(current - 10, year.value - 2)
+  const end = Math.max(current + 5, year.value + 2)
+  return Array.from({ length: end - start + 1 }, (_, i) => start + i)
+})
 
 // 切换月份
 function prevMonth() {
@@ -275,6 +294,12 @@ function goToToday() {
   year.value = now.getFullYear()
   month.value = now.getMonth()
   selectedDate.value = todayStr.value
+}
+
+function jumpToMonth() {
+  year.value = jumpYear.value
+  month.value = jumpMonth.value
+  selectedDate.value = dateStr(year.value, month.value, 1)
 }
 
 // 工具函数
@@ -386,7 +411,11 @@ async function loadMonth() {
 }
 
 // 监听月份变化
-watch([year, month], () => { loadMonth() })
+watch([year, month], () => {
+  jumpYear.value = year.value
+  jumpMonth.value = month.value
+  loadMonth()
+})
 onMounted(() => loadMonth())
 
 // 格式化日期
@@ -426,6 +455,8 @@ function onDelete(id: number) {
 
 function onUpdate(id: number, payload: {
   text: string; isSports: boolean; calories?: number; duration?: number
+  sportType?: UpdateTaskRequest['sportType']
+  priority?: UpdateTaskRequest['priority']
   images: UpdateTaskRequest['images']; links: UpdateTaskRequest['links']; tagIds: number[]
 }) {
   taskStore.updateTask(id, payload).then(() => { showToast('已保存'); loadMonth() })
@@ -523,6 +554,26 @@ function logout() {
 }
 .cal-active {
   background: var(--ink-3);
+}
+
+.calendar-jump select {
+  width: auto;
+  min-width: 76px;
+}
+
+@media (max-width: 640px) {
+  .calendar-nav-main {
+    gap: 8px !important;
+  }
+
+  .calendar-jump {
+    width: 100%;
+  }
+
+  .calendar-jump select {
+    flex: 1 1 0;
+    min-width: 0;
+  }
 }
 
 /* ── 周视图 ──────────────────────────────── */

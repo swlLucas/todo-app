@@ -36,6 +36,14 @@ public interface TaskMapper extends BaseMapper<Task> {
 
     int restoreById(@Param("id") Long id, @Param("userId") Long userId);
 
+    List<Task> selectTrashWithAttachments(@Param("userId") Long userId);
+
+    List<Long> selectTrashIdsByUser(@Param("userId") Long userId);
+
+    List<Long> selectExpiredTrashIds(@Param("cutoff") LocalDateTime cutoff);
+
+    int hardDeleteByIds(@Param("ids") List<Long> ids);
+
     List<LocalDate> selectDistinctDates(@Param("userId") Long userId);
 
     TaskDto.DayStats selectDayStats(
@@ -61,6 +69,11 @@ public interface TaskMapper extends BaseMapper<Task> {
     );
 
     StatsDto.Sports selectSportsSummary(
+            @Param("userId") Long userId,
+            @Param("since") LocalDate since
+    );
+
+    List<StatsDto.SportTypeSummary> selectSportsByType(
             @Param("userId") Long userId,
             @Param("since") LocalDate since
     );

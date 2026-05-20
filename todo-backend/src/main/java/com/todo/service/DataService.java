@@ -1,6 +1,7 @@
 package com.todo.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.todo.config.AppConstants;
 import com.todo.dto.DataDto;
 import com.todo.dto.TagDto;
 import com.todo.entity.*;
@@ -23,11 +24,9 @@ public class DataService {
     private final TaskLinkMapper  linkMapper;
     private final TagMapper       tagMapper;
 
-    private static final int MINUTES_PER_ICECREAM = 45;
-
     private static Integer calcIceCream(Integer duration) {
         if (duration == null || duration <= 0) return 0;
-        return (int) Math.ceil((double) duration / MINUTES_PER_ICECREAM);
+        return (int) Math.ceil((double) duration / AppConstants.MINUTES_PER_ICECREAM);
     }
 
     public DataDto.JsonExport exportJson(Long userId) {
@@ -63,6 +62,7 @@ public class DataService {
                 .done(task.getDone())
                 .taskDate(task.getTaskDate())
                 .isSports(Boolean.TRUE.equals(task.getIsSports()))
+                .sportType(task.getSportType())
                 .calories(task.getCalories())
                 .duration(task.getDuration())
                 .images(imagesByTask.getOrDefault(task.getId(), List.of()).stream()
@@ -103,6 +103,7 @@ public class DataService {
                     .done(Boolean.TRUE.equals(et.getDone()))
                     .taskDate(et.getTaskDate() != null ? et.getTaskDate() : LocalDate.now())
                     .isSports(Boolean.TRUE.equals(et.getIsSports()))
+                    .sportType(Boolean.TRUE.equals(et.getIsSports()) ? et.getSportType() : null)
                     .calories(et.getCalories())
                     .duration(et.getDuration())
                     .iceCream(calcIceCream(et.getDuration()))

@@ -56,6 +56,7 @@
                   </span>
                   <span v-if="t.isSports" style="font-size:10px;color:var(--ink-3);">
                     <i class="bi bi-lightning me-1"></i>运动
+                    <template v-if="t.sportType"> · {{ sportTypeLabel(t.sportType) }}</template>
                     <template v-if="t.duration">{{ t.duration }}min</template>
                   </span>
                 </div>
@@ -131,6 +132,12 @@
                   <label class="form-check-label" for="tmplSports" style="font-size:12px;">运动任务</label>
                 </div>
                 <template v-if="form.isSports">
+                  <select v-model="form.sportType" class="form-select form-select-sm" style="width:110px;">
+                    <option :value="undefined">运动类型</option>
+                    <option v-for="option in SPORT_TYPE_OPTIONS" :key="option.value" :value="option.value">
+                      {{ option.label }}
+                    </option>
+                  </select>
                   <input v-model.number="form.duration" type="number" min="0"
                          class="form-control form-control-sm" style="width:90px;" placeholder="时长(min)" />
                   <input v-model.number="form.calories" type="number" min="0"
@@ -166,9 +173,10 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, onMounted, watch } from 'vue'
 import { templateApi } from '@/api/template'
 import { useToast } from './useToast'
+import { SPORT_TYPE_OPTIONS, sportTypeLabel } from '@/constants/sports'
 import type { TaskTemplate, TemplateSaveRequest, RecurrenceType } from '@/types'
 
 const emit = defineEmits<{ tasksGenerated: [] }>()
@@ -188,7 +196,7 @@ const formError   = ref('')
 
 const defaultForm = (): TemplateSaveRequest => ({
   name: '', text: '', isSports: false,
-  calories: undefined, duration: undefined,
+  sportType: undefined, calories: undefined, duration: undefined,
   recurrenceType: 'daily', weekdays: [], dayOfMonth: undefined,
 })
 const form = reactive<TemplateSaveRequest>(defaultForm())
@@ -203,6 +211,10 @@ const weekdayOptions = [
   { value: 4, label: '四' }, { value: 5, label: '五' }, { value: 6, label: '六' },
   { value: 7, label: '日' },
 ]
+
+watch(() => form.isSports, (enabled) => {
+  if (!enabled) form.sportType = undefined
+})
 
 onMounted(load)
 
@@ -245,6 +257,7 @@ function startEdit(t: TaskTemplate) {
   Object.assign(form, {
     name: t.name, text: t.text,
     isSports: t.isSports,
+    sportType: t.sportType,
     calories: t.calories,
     duration: t.duration,
     recurrenceType: t.recurrenceType as RecurrenceType,

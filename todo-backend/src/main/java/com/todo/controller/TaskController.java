@@ -99,6 +99,17 @@ public class TaskController {
         return ApiResponse.success(new TaskDto.ClearCompletedResponse(n));
     }
 
+    @GetMapping("/trash")
+    public ApiResponse<List<TaskDto.TaskResponse>> trash() {
+        return ApiResponse.success(queryService.trash(SecurityUtils.currentUserId()));
+    }
+
+    @DeleteMapping("/trash/purge")
+    public ApiResponse<TaskDto.ClearCompletedResponse> purgeTrash() {
+        int n = mutationService.purgeTrash(SecurityUtils.currentUserId());
+        return ApiResponse.success(new TaskDto.ClearCompletedResponse(n));
+    }
+
     @PostMapping("/{id}/restore")
     public ApiResponse<TaskDto.TaskResponse> restore(@PathVariable Long id) {
         return ApiResponse.success("已恢复", mutationService.restore(SecurityUtils.currentUserId(), id));
@@ -126,5 +137,11 @@ public class TaskController {
         int n = mutationService.bulkAction(userId, req);
         mutationService.pushBulkSync(userId, req.getAction());
         return ApiResponse.success(new TaskDto.BulkActionResponse(n));
+    }
+
+    @PatchMapping("/reorder")
+    public ApiResponse<Void> reorder(@Valid @RequestBody TaskDto.ReorderRequest req) {
+        mutationService.reorder(SecurityUtils.currentUserId(), req.getTaskIds());
+        return ApiResponse.success("排序已更新", null);
     }
 }

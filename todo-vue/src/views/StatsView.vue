@@ -102,6 +102,13 @@
           </div>
         </div>
 
+        <div v-if="sportTypeRows.length" class="chart-card mb-4">
+          <div class="chart-title">
+            <i class="bi bi-diagram-3 me-2"></i>运动类型分布
+          </div>
+          <v-chart class="chart chart-pie" :option="sportTypePieOption" autoresize />
+        </div>
+
         <!-- 番剧饼图 -->
         <div class="chart-card mb-4">
           <div class="chart-title">
@@ -131,7 +138,8 @@ import {
 import VChart from 'vue-echarts'
 
 import { statsApi } from '@/api/stats'
-import type { DashboardStats, StatsRange, HeatmapDay, DailySports } from '@/types'
+import { sportTypeLabel } from '@/constants/sports'
+import type { DashboardStats, StatsRange, HeatmapDay, DailySports, SportTypeSummary } from '@/types'
 
 use([
   CanvasRenderer,
@@ -180,6 +188,7 @@ const ACCENT = '#2563eb'
 const INK = '#1a2540'
 const INK_2 = '#4a6080'
 const GRID_LINE = 'rgba(59,130,246,.1)'
+const SPORT_COLORS = ['#2563eb', '#ef4444', '#10b981', '#f59e0b', '#8b5cf6', '#06b6d4', '#64748b', '#ec4899']
 
 const heatmapOption = computed(() => {
   if (!data.value) return {}
@@ -308,6 +317,33 @@ const sportsLineOption = computed(() => {
     ]
   }
 })
+
+const sportTypeRows = computed<SportTypeSummary[]>(() => data.value?.sports.byType ?? [])
+
+const sportTypePieOption = computed(() => ({
+  tooltip: {
+    trigger: 'item',
+    formatter: (params: any) => {
+      const item = sportTypeRows.value[params.dataIndex]
+      if (!item) return ''
+      return `${params.name}<br/>${item.totalMinutes} 分钟<br/>${item.totalCalories} 卡<br/>${item.taskCount} 次`
+    }
+  },
+  legend: { bottom: 0, textStyle: { color: INK_2 } },
+  color: SPORT_COLORS,
+  series: [{
+    name: '运动类型',
+    type: 'pie',
+    radius: ['42%', '68%'],
+    center: ['50%', '44%'],
+    avoidLabelOverlap: true,
+    label: { formatter: '{b}', color: INK },
+    data: sportTypeRows.value.map(row => ({
+      name: sportTypeLabel(row.sportType),
+      value: row.totalMinutes || row.taskCount
+    }))
+  }]
+}))
 
 const animePieOption = computed(() => {
   if (!data.value) return {}

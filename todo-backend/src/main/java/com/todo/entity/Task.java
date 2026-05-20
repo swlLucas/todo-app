@@ -38,6 +38,9 @@ public class Task {
 
     private Integer calories;
     private Integer duration;
+    private String sportType;
+    private String priority;
+    private Integer sortOrder;
     private LocalDateTime remindAt;
     private LocalDateTime remindedAt;
 

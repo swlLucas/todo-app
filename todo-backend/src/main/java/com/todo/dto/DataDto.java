@@ -17,6 +17,7 @@ public class DataDto {
         private Boolean done;
         private LocalDate taskDate;
         private Boolean isSports;
+        private String sportType;
         private Integer calories;
         private Integer duration;
         private List<ImageExport> images;

@@ -1,6 +1,7 @@
 package com.todo.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.todo.config.AppConstants;
 import com.todo.dto.TaskDto;
 import com.todo.dto.TemplateDto;
 import com.todo.entity.Task;
@@ -26,11 +27,9 @@ public class TemplateService {
     private final TaskTemplateMapper templateMapper;
     private final TaskMapper         taskMapper;
 
-    private static final int MINUTES_PER_ICECREAM = 45;
-
     private static Integer calcIceCream(Integer duration) {
         if (duration == null || duration <= 0) return 0;
-        return (int) Math.ceil((double) duration / MINUTES_PER_ICECREAM);
+        return (int) Math.ceil((double) duration / AppConstants.MINUTES_PER_ICECREAM);
     }
 
     public List<TemplateDto.TemplateResponse> list(Long userId) {
@@ -123,6 +122,7 @@ public class TemplateService {
                 .done(false)
                 .taskDate(date)
                 .isSports(Boolean.TRUE.equals(t.getIsSports()))
+                .sportType(t.getSportType())
                 .calories(t.getCalories())
                 .duration(t.getDuration())
                 .iceCream(calcIceCream(t.getDuration()))
@@ -149,6 +149,7 @@ public class TemplateService {
         t.setName(req.getName());
         t.setText(req.getText());
         t.setIsSports(Boolean.TRUE.equals(req.getIsSports()));
+        t.setSportType(Boolean.TRUE.equals(req.getIsSports()) ? normalizeSportType(req.getSportType()) : null);
         t.setCalories(req.getCalories());
         t.setDuration(req.getDuration());
         String recType = req.getRecurrenceType() != null ? req.getRecurrenceType() : "daily";
@@ -175,5 +176,14 @@ public class TemplateService {
                 t.setDayOfMonth(null);
             }
         }
+    }
+
+    private static String normalizeSportType(String sportType) {
+        if (sportType == null || sportType.isBlank()) return "other";
+        String value = sportType.toLowerCase();
+        return switch (value) {
+            case "running", "walking", "cycling", "strength", "swimming", "yoga", "ball", "other" -> value;
+            default -> throw new BusinessException("不支持的运动类型: " + sportType);
+        };
     }
 }

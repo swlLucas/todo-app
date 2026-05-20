@@ -21,6 +21,7 @@ export const useTaskStore = defineStore('task', () => {
   const selectedDate = ref<string | null>(null)
   const keyword = ref<string>('')
   const filterTagId = ref<number | null>(null)
+  const trash = ref<Task[]>([])
 
   const searchResults = ref<Task[]>([])
   const searchTotal = ref(0)
@@ -188,6 +189,30 @@ export const useTaskStore = defineStore('task', () => {
     return res.deleted
   }
 
+  async function fetchTrash() {
+    trash.value = await taskApi.trash()
+  }
+
+  async function purgeTrash() {
+    const res = await taskApi.purgeTrash()
+    trash.value = []
+    await fetchDates()
+    return res.deleted
+  }
+
+  async function reorderTasks(taskIds: number[]) {
+    await taskApi.reorder(taskIds)
+    const order = new Map(taskIds.map((id, index) => [id, index]))
+    tasks.value = [...tasks.value].sort((a, b) => {
+      const ao = order.get(a.id)
+      const bo = order.get(b.id)
+      if (ao != null && bo != null) return ao - bo
+      if (ao != null) return -1
+      if (bo != null) return 1
+      return 0
+    })
+  }
+
   function setFilter(value: FilterType) {
     filter.value = value
     fetchTasks()
@@ -244,6 +269,7 @@ export const useTaskStore = defineStore('task', () => {
     selectedDate,
     keyword,
     filterTagId,
+    trash,
     filtered,
     groupedByDate,
     activeCount,
@@ -262,6 +288,9 @@ export const useTaskStore = defineStore('task', () => {
     toggleTask,
     deleteTask,
     clearCompleted,
+    fetchTrash,
+    purgeTrash,
+    reorderTasks,
     restoreTask,
     copyTask,
     bulkAction,

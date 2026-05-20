@@ -8,6 +8,7 @@ import com.todo.entity.Task;
 import com.todo.exception.BusinessException;
 import com.todo.exception.NotFoundException;
 import com.todo.mapper.AnimeMapper;
+import com.todo.mapper.SubTaskMapper;
 import com.todo.mapper.TagMapper;
 import com.todo.mapper.TaskImageMapper;
 import com.todo.mapper.TaskLinkMapper;
@@ -50,6 +51,7 @@ class TaskMutationServiceTest {
     @Mock TaskMapper      taskMapper;
     @Mock TaskImageMapper imageMapper;
     @Mock TaskLinkMapper  linkMapper;
+    @Mock SubTaskMapper   subTaskMapper;
     @Mock AnimeMapper     animeMapper;
     @Mock TagMapper       tagMapper;
     @Mock SseService      sseService;
@@ -76,7 +78,7 @@ class TaskMutationServiceTest {
     void setup() {
         queryService    = new TaskQueryService(taskMapper, animeMapper, tagMapper);
         mutationService = new TaskMutationService(taskMapper, imageMapper, linkMapper,
-                animeMapper, queryService, sseService, auditService);
+                subTaskMapper, animeMapper, queryService, sseService, auditService);
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken(
                         new AuthUser(USER_ID, "testuser", "user"), null, List.of()));
@@ -312,6 +314,10 @@ class TaskMutationServiceTest {
         mutationService.delete(USER_ID, TASK_ID);
 
         verify(taskMapper).update(isNull(), any(LambdaUpdateWrapper.class));
+        verify(subTaskMapper, never()).delete(any());
+        verify(imageMapper, never()).delete(any());
+        verify(linkMapper, never()).delete(any());
+        verify(tagMapper, never()).deleteTaskTagsByTask(TASK_ID);
         verify(sseService).push(eq(USER_ID), eq("task:deleted"), anyString());
         verify(auditService).log(eq(USER_ID), eq("testuser"), eq("TASK_DELETE"),
                 eq("task"), eq(TASK_ID), isNull(), any());
@@ -331,20 +337,45 @@ class TaskMutationServiceTest {
 
     @Test
     void clearCompleted_returnsDeletedCount() {
+        Task t1 = task();
+        Task t2 = task();
+        t2.setId(2L);
+        when(taskMapper.selectList(any())).thenReturn(List.of(t1, t2));
         when(taskMapper.update(any(), any(LambdaUpdateWrapper.class))).thenReturn(5);
 
         int count = mutationService.clearCompleted(USER_ID);
 
         assertThat(count).isEqualTo(5);
+        verify(subTaskMapper, never()).delete(any());
+        verify(imageMapper, never()).delete(any());
+        verify(linkMapper, never()).delete(any());
+        verify(tagMapper, never()).deleteTaskTagsByTask(anyLong());
     }
 
     @Test
     void clearCompleted_noneCompleted_returnsZero() {
-        when(taskMapper.update(any(), any(LambdaUpdateWrapper.class))).thenReturn(0);
+        when(taskMapper.selectList(any())).thenReturn(List.of());
 
         int count = mutationService.clearCompleted(USER_ID);
 
         assertThat(count).isZero();
+        verify(taskMapper, never()).update(any(), any());
+    }
+
+    @Test
+    void purgeTrash_hardDeletesDependents() {
+        when(taskMapper.selectTrashIdsByUser(USER_ID)).thenReturn(List.of(TASK_ID, 2L));
+        when(taskMapper.hardDeleteByIds(List.of(TASK_ID, 2L))).thenReturn(2);
+
+        int count = mutationService.purgeTrash(USER_ID);
+
+        assertThat(count).isEqualTo(2);
+        verify(subTaskMapper).delete(any());
+        verify(imageMapper).delete(any());
+        verify(linkMapper).delete(any());
+        verify(tagMapper).deleteTaskTagsByTask(TASK_ID);
+        verify(tagMapper).deleteTaskTagsByTask(2L);
+        verify(taskMapper).hardDeleteByIds(List.of(TASK_ID, 2L));
     }
 
     // ══════════════════════════════════════════════════════
