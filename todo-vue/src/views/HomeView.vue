@@ -581,9 +581,9 @@
                    :class="{ 'has-avatar': authStore.currentUser?.avatarUrl }"
                    title="点击更换头像"
                    @click="avatarInput?.click()">
-                <img v-if="authStore.currentUser?.avatarUrl"
+                <OssImage v-if="authStore.currentUser?.avatarUrl"
                      :src="authStore.currentUser.avatarUrl"
-                     class="uc-avatar-img" alt="avatar" />
+                     img-class="uc-avatar-img" alt="avatar" />
                 <span v-else class="uc-avatar-placeholder">
                   {{ (authStore.currentUser?.username ?? 'U').charAt(0).toUpperCase() }}
                 </span>
@@ -710,6 +710,7 @@ import Masthead from '@/components/Masthead.vue'
 import TaskCompose from '@/components/TaskCompose.vue'
 import TaskItem from '@/components/TaskItem.vue'
 import Lightbox from '@/components/Lightbox.vue'
+import OssImage from '@/components/OssImage.vue'
 import type { Task } from '@/types'
 import TagChip from '@/components/TagChip.vue'
 import TagManagerModal from '@/components/TagManagerModal.vue'

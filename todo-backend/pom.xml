@@ -13,7 +13,7 @@
 
     <groupId>com.todo</groupId>
     <artifactId>todo-backend</artifactId>
-    <version>4.4.0</version>
+    <version>4.4.1</version>
     <description>Todo backend with Spring Boot, MyBatis-Plus, MySQL, Redis, JWT</description>
 
     <properties>

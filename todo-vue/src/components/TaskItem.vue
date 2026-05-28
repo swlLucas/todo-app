@@ -337,7 +337,7 @@
 
       <div v-if="task.anime && !editing" class="anime-block mt-3">
         <div class="anime-cover-wrap" @click="animeExpanded = !animeExpanded">
-          <img v-if="task.anime.coverUrl" :src="task.anime.coverUrl" :alt="task.anime.name" class="anime-cover-img" />
+          <OssImage v-if="task.anime.coverUrl" :src="task.anime.coverUrl" :alt="task.anime.name" img-class="anime-cover-img" />
           <div v-else class="anime-cover-placeholder">
             <i class="bi bi-image"></i>
           </div>

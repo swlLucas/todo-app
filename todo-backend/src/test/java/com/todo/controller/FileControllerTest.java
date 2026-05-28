@@ -2,19 +2,7 @@ package com.todo.controller;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.todo.config.SecurityConfig;
-import com.todo.mapper.AnimeMapper;
-import com.todo.mapper.AuditLogMapper;
-import com.todo.mapper.InviteCodeMapper;
-import com.todo.mapper.NotificationMapper;
-import com.todo.mapper.SubTaskMapper;
-import com.todo.mapper.TagMapper;
-import com.todo.mapper.TaskImageMapper;
-import com.todo.mapper.TaskLinkMapper;
-import com.todo.mapper.TaskMapper;
-import com.todo.mapper.TaskTemplateMapper;
-import com.todo.mapper.UserMapper;
-import com.todo.mapper.UserWechatBindingMapper;
-import com.todo.mapper.UserWechatSubscriptionMapper;
+import com.todo.mapper.*;
 import com.todo.security.AuthUser;
 import com.todo.security.JwtUtil;
 import com.todo.service.FileStorageService;
@@ -27,6 +15,7 @@ import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -36,8 +25,8 @@ import java.util.Map;
 
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest(FileController.class)
@@ -49,9 +38,9 @@ class FileControllerTest {
 
     @MockitoBean FileStorageService fileStorageService;
     @MockitoBean JwtUtil jwtUtil;
+    @MockitoBean JwtDecoder jwtDecoder;
     @MockitoBean StringRedisTemplate redis;
 
-    // @MapperScan("com.todo.mapper") registers all mapper beans
     @MockitoBean UserMapper userMapper;
     @MockitoBean TaskMapper taskMapper;
     @MockitoBean TaskImageMapper taskImageMapper;
@@ -65,10 +54,6 @@ class FileControllerTest {
     @MockitoBean TaskTemplateMapper taskTemplateMapper;
     @MockitoBean UserWechatBindingMapper userWechatBindingMapper;
     @MockitoBean UserWechatSubscriptionMapper userWechatSubscriptionMapper;
-
-    // ══════════════════════════════════════════════════════
-    //  POST /files/upload
-    // ══════════════════════════════════════════════════════
 
     @Test
     @WithMockUser(roles = "USER")
@@ -88,14 +73,9 @@ class FileControllerTest {
     @Test
     @WithMockUser(roles = "USER")
     void upload_noFile_returns500() throws Exception {
-        // MissingServletRequestPartException is not handled by GlobalExceptionHandler → 500
         mockMvc.perform(multipart("/files/upload"))
                 .andExpect(status().is5xxServerError());
     }
-
-    // ══════════════════════════════════════════════════════
-    //  POST /files/upload-batch
-    // ══════════════════════════════════════════════════════
 
     @Test
     @WithMockUser(roles = "USER")
@@ -116,10 +96,6 @@ class FileControllerTest {
                 .andExpect(jsonPath("$.data[0].filename").value("a.jpg"))
                 .andExpect(jsonPath("$.data[1].filename").value("b.png"));
     }
-
-    // ══════════════════════════════════════════════════════
-    //  POST /files/presign
-    // ══════════════════════════════════════════════════════
 
     @Test
     @WithMockUser(roles = "USER")
@@ -142,13 +118,15 @@ class FileControllerTest {
     void presign_unownedUrl_returns403() throws Exception {
         when(taskImageMapper.countOwnedActiveByUrl("https://oss.example.com/photo.jpg", 100L))
                 .thenReturn(0);
+        when(userMapper.selectCount(any())).thenReturn(0L);
+        when(animeMapper.selectCount(any())).thenReturn(0L);
 
         mockMvc.perform(post("/files/presign")
                         .with(authentication(authUser()))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of("url", "https://oss.example.com/photo.jpg"))))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.message").value("无权访问该文件"));
+                .andExpect(jsonPath("$.message").value("Forbidden file access"));
 
         verify(fileStorageService, never()).generatePresignedUrl(anyString());
     }
@@ -164,10 +142,6 @@ class FileControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.url").doesNotExist());
     }
-
-    // ══════════════════════════════════════════════════════
-    //  Auth Guard Tests
-    // ══════════════════════════════════════════════════════
 
     @Test
     void upload_noAuth_returns401() throws Exception {

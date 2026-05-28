@@ -1,8 +1,13 @@
 package com.todo.controller;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.todo.dto.ApiResponse;
+import com.todo.entity.Anime;
+import com.todo.entity.User;
 import com.todo.exception.BusinessException;
+import com.todo.mapper.AnimeMapper;
 import com.todo.mapper.TaskImageMapper;
+import com.todo.mapper.UserMapper;
 import com.todo.security.SecurityUtils;
 import com.todo.service.FileStorageService;
 import lombok.Data;
@@ -19,6 +24,8 @@ public class FileController {
 
     private final FileStorageService fileStorageService;
     private final TaskImageMapper taskImageMapper;
+    private final AnimeMapper animeMapper;
+    private final UserMapper userMapper;
 
     @PostMapping("/upload")
     public ApiResponse<FileStorageService.StoredFile> upload(@RequestParam("file") MultipartFile file) {
@@ -36,12 +43,29 @@ public class FileController {
         String url = req.getUrl();
         if (url != null && !url.isBlank()) {
             Long userId = SecurityUtils.currentUserId();
-            if (taskImageMapper.countOwnedActiveByUrl(url, userId) <= 0) {
-                throw new BusinessException(403, "无权访问该文件");
+            if (!isOwnedUploadedUrl(url, userId)) {
+                throw new BusinessException(403, "Forbidden file access");
             }
         }
         return ApiResponse.success(new PresignResponse(
                 fileStorageService.generatePresignedUrl(url)));
+    }
+
+    private boolean isOwnedUploadedUrl(String url, Long userId) {
+        if (taskImageMapper.countOwnedActiveByUrl(url, userId) > 0) {
+            return true;
+        }
+        Long avatarCount = userMapper.selectCount(new LambdaQueryWrapper<User>()
+                .eq(User::getId, userId)
+                .eq(User::getAvatarUrl, url));
+        if (avatarCount > 0) {
+            return true;
+        }
+        Long animeCoverCount = animeMapper.selectCount(new LambdaQueryWrapper<Anime>()
+                .eq(Anime::getUserId, userId)
+                .eq(Anime::getCoverUrl, url)
+                .eq(Anime::getDeleted, 0));
+        return animeCoverCount > 0;
     }
 
     @Data

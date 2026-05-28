@@ -14,8 +14,8 @@
 
       <!-- 全屏封面背景 -->
       <div class="position-absolute top-0 start-0 w-100 h-100" style="overflow:hidden;">
-        <img v-if="anime.coverUrl" :src="anime.coverUrl"
-             style="width:100%;height:100%;object-fit:cover;filter:brightness(.55) saturate(1.3);display:block;" />
+        <OssImage v-if="anime.coverUrl" :src="anime.coverUrl"
+             img-style="width:100%;height:100%;object-fit:cover;filter:brightness(.55) saturate(1.3);display:block;" />
         <div v-else style="width:100%;height:100%;background:var(--bg2);"></div>
       </div>
 
@@ -80,6 +80,7 @@
 
 <script setup lang="ts">
 import { ref, watch, onMounted, onUnmounted } from 'vue'
+import OssImage from './OssImage.vue'
 import type { Anime } from '@/types'
 
 const props = defineProps<{ animes: Anime[] }>()

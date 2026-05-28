@@ -171,8 +171,8 @@
                    style="background:var(--surface);cursor:pointer;border:1px solid var(--border);"
                    @click="openSite(anime.siteUrl)">
                 <div class="position-relative" style="height:160px;overflow:hidden;background:var(--bg2);">
-                  <img v-if="anime.coverUrl" :src="anime.coverUrl"
-                       style="width:100%;height:100%;object-fit:cover;display:block;" />
+                  <OssImage v-if="anime.coverUrl" :src="anime.coverUrl"
+                       img-style="width:100%;height:100%;object-fit:cover;display:block;" />
                   <div v-else class="w-100 h-100 d-flex align-items-center justify-content-center"
                        style="background:var(--bg2);">
                     <i class="bi bi-image text-secondary" style="font-size:2rem;"></i>
@@ -222,8 +222,8 @@
          @click.self="showTodayModal = false">
       <div class="card border-0 shadow-lg overflow-hidden" style="width:320px;background:var(--surface);">
         <div class="position-relative" style="height:160px;overflow:hidden;">
-          <img v-if="todayAnime.coverUrl" :src="todayAnime.coverUrl"
-               style="width:100%;height:100%;object-fit:cover;display:block;" />
+          <OssImage v-if="todayAnime.coverUrl" :src="todayAnime.coverUrl"
+               img-style="width:100%;height:100%;object-fit:cover;display:block;" />
           <div v-else class="w-100 h-100" style="background:var(--bg2);"></div>
           <div class="position-absolute top-0 start-0 w-100 h-100"
                style="background:linear-gradient(to bottom,transparent 40%,rgba(0,0,0,0.85))"></div>
@@ -299,6 +299,7 @@ import { useToast } from '@/components/useToast'
 import AnimeFormModal from '@/components/AnimeFormModal.vue'
 import AnimeCard from '@/components/AnimeCard.vue'
 import AnimeBanner from '@/components/AnimeBanner.vue'
+import OssImage from '@/components/OssImage.vue'
 import type { Anime, AnimeSaveRequest } from '@/types'
 
 const animeStore = useAnimeStore()

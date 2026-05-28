@@ -42,7 +42,7 @@
               </div>
               <!-- 封面预览 -->
               <div v-if="form.coverUrl" class="mt-2">
-                <img :src="form.coverUrl" class="rounded-2 border"
+                <OssImage :src="coverPreviewUrl || form.coverUrl" img-class="rounded-2 border"
                      style="height:80px;object-fit:cover;" alt="封面预览" />
               </div>
               <div v-if="uploading" class="mt-1 text-muted" style="font-size:12px;">
@@ -125,9 +125,10 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, watch } from 'vue'
+import { ref, reactive, watch, onUnmounted } from 'vue'
 import { fileApi } from '@/api/file'
 import { animeApi } from '@/api/anime'
+import OssImage from './OssImage.vue'
 import { useToast } from './useToast'
 import type { Anime, AnimeSaveRequest, AnimeStatus } from '@/types'
 
@@ -146,6 +147,7 @@ const uploading    = ref(false)
 const saving       = ref(false)
 const error        = ref('')
 const editing      = ref(false)
+const coverPreviewUrl = ref('')
 
 const weekdays = [
   { value: 1, label: '周一' }, { value: 2, label: '周二' },
@@ -183,6 +185,7 @@ watch(() => props.editTarget, (anime) => {
     editing.value = false
     Object.assign(form, defaultForm())
   }
+  clearCoverPreview()
   error.value = ''
 })
 
@@ -191,6 +194,7 @@ async function onCoverUpload(e: Event) {
   const file = (e.target as HTMLInputElement).files?.[0]
   if (!file) return
   uploading.value = true
+  setCoverPreview(URL.createObjectURL(file))
   try {
     const result = await fileApi.upload(file)
     form.coverUrl = result.url
@@ -224,10 +228,22 @@ async function submit() {
 function reset() {
   Object.assign(form, defaultForm())
   editing.value = false
+  clearCoverPreview()
   error.value = ''
 }
 
+function setCoverPreview(url: string) {
+  clearCoverPreview()
+  coverPreviewUrl.value = url
+}
+
+function clearCoverPreview() {
+  if (coverPreviewUrl.value) URL.revokeObjectURL(coverPreviewUrl.value)
+  coverPreviewUrl.value = ''
+}
+
 defineExpose({ reset })
+onUnmounted(clearCoverPreview)
 </script>
 
 <style scoped>

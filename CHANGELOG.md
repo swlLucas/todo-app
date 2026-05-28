@@ -7,6 +7,12 @@
 
 ## [Unreleased]
 
+## [4.4.1] - 2026-05-28
+
+### Fixed
+- Route uploaded OSS images through backend `/files/presign` before rendering, so task attachments, user avatars, and anime covers no longer depend on the temporary Qiniu test domain being browser-accessible.
+- Extend `/files/presign` ownership checks to allow the current user's task images, avatar image, and non-deleted anime cover images.
+
 ## [4.4.0] — 2026-05-26
 
 ### Added

@@ -595,6 +595,10 @@ window.bootstrap?.Modal?.getOrCreateInstance(el)
 - 任务事件 `task:created/updated/deleted/bulk` 直接刷新任务列表
 - 通知事件 `notification` 仅触发未读数刷新（事件不含详情，避免数据泄露）
 
+### OSS 图片显示
+- 任务附件、用户头像、番剧封面等项目内上传图片必须通过 `OssImage.vue` 渲染；组件会对包含 `/uploads/` 的存储 URL 调用 `/files/presign` 换取预签名访问 URL，避免浏览器直接请求失效或不可公开访问的七牛源站域名。
+- `/files/presign` 保持所有权校验：只有当前用户未删除任务中绑定过的 `task_images.url`、当前用户 `avatar_url`、当前用户未删除番剧 `cover_url` 才能换取预签名 URL。
+
 ### 通知红点（Masthead Badge）
 ```css
 /* 绝对定位在按钮右上角，红底白字，超过 99 显示 "99+" */

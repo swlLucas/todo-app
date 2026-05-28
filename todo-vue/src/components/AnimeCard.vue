@@ -5,8 +5,8 @@
 
     <!-- 封面 -->
     <div class="position-relative" style="height:160px;overflow:hidden;background:var(--bg2);">
-      <img v-if="anime.coverUrl" :src="anime.coverUrl" :alt="anime.name"
-           style="width:100%;height:100%;object-fit:cover;display:block;transition:transform .3s;"
+      <OssImage v-if="anime.coverUrl" :src="anime.coverUrl" :alt="anime.name"
+           img-style="width:100%;height:100%;object-fit:cover;display:block;transition:transform .3s;"
            @mouseenter="(e) => (e.target as HTMLElement).style.transform='scale(1.05)'"
            @mouseleave="(e) => (e.target as HTMLElement).style.transform='scale(1)'" />
       <div v-else class="w-100 h-100 d-flex align-items-center justify-content-center"
@@ -84,6 +84,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import OssImage from './OssImage.vue'
 import type { Anime, AnimeStatus } from '@/types'
 
 const props = defineProps<{ anime: Anime }>()
