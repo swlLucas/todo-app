@@ -1,6 +1,7 @@
 package com.todo.config;
 
 import com.todo.dto.ApiResponse;
+import com.todo.security.JwksAuthFilter;
 import com.todo.security.JwtAuthFilter;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -29,6 +30,7 @@ import java.util.List;
 public class SecurityConfig {
 
     private final JwtAuthFilter jwtAuthFilter;
+    private final JwksAuthFilter jwksAuthFilter;
     private final ObjectMapper objectMapper;
 
     @Value("${app.cors.allowed-origins:http://localhost:3000,http://localhost:5173,http://127.0.0.1:5500}")
@@ -86,7 +88,8 @@ public class SecurityConfig {
                             ApiResponse.error(403, "权限不足")));
                 })
             )
-            .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
+            .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class)
+            .addFilterBefore(jwksAuthFilter, JwtAuthFilter.class);
         return http.build();
     }
 

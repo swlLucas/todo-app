@@ -1,15 +1,37 @@
-import { request } from './http'
-import type { TokenResponse, LoginRequest, RegisterRequest, User, ForgotPasswordResponse, WechatBindingStatus } from '@/types'
+import { request, AUTH_SERVER, adaptAuthToken, getTokens } from './http'
+import type { TokenStore, TokenResponse, LoginRequest, RegisterRequest, User, ForgotPasswordResponse, WechatBindingStatus } from '@/types'
+
+async function authServerPost(path: string, body: unknown, token?: string): Promise<Response> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+  if (token) headers['Authorization'] = `Bearer ${token}`
+  return fetch(`${AUTH_SERVER}${path}`, { method: 'POST', headers, body: JSON.stringify(body) })
+}
+
+async function requireOk(res: Response): Promise<unknown> {
+  const text = await res.text()
+  const data = text ? JSON.parse(text) : null
+  if (!res.ok) throw new Error((data as { message?: string })?.message ?? `HTTP ${res.status}`)
+  return data
+}
 
 export const authApi = {
-  login: (data: LoginRequest) =>
-    request<TokenResponse>('/auth/login', { method: 'POST', body: JSON.stringify(data) }),
+  login: async (data: LoginRequest): Promise<TokenStore> => {
+    const res = await authServerPost('/auth/login', { ...data, appCode: 'todo' })
+    return adaptAuthToken(await requireOk(res) as Parameters<typeof adaptAuthToken>[0])
+  },
 
-  register: (data: RegisterRequest) =>
-    request<TokenResponse>('/auth/register', { method: 'POST', body: JSON.stringify(data) }),
+  register: async (data: RegisterRequest): Promise<TokenStore> => {
+    const res = await authServerPost('/auth/register', { ...data, appCode: 'todo' })
+    return adaptAuthToken(await requireOk(res) as Parameters<typeof adaptAuthToken>[0])
+  },
 
-  logout: () =>
-    request<null>('/auth/logout', { method: 'POST' }).catch(() => null),
+  logout: async (): Promise<null> => {
+    const token = getTokens()?.accessToken
+    if (token) {
+      await authServerPost('/auth/logout', {}, token).catch(() => null)
+    }
+    return null
+  },
 
   updateAvatar: (avatarUrl: string) =>
     request<User>('/auth/avatar', { method: 'PATCH', body: JSON.stringify({ avatarUrl }) }),

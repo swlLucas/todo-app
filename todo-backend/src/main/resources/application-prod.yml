@@ -77,6 +77,11 @@ app:
     app-id: ${WX_APP_ID}
     app-secret: ${WX_APP_SECRET}
 
+auth:
+  issuer-uri: ${AUTH_ISSUER_URI:http://115.190.233.2:3000/auth-server}
+  app-code: todo
+  enforce-audience: true
+
 logging:
   level:
     com.todo: INFO

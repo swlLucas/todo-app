@@ -1,9 +1,39 @@
-import type { ApiResponse, TokenStore } from '@/types'
+import type { ApiResponse, TokenStore, User } from '@/types'
 
 const BASE      = '/api'
 const TOKEN_KEY = 'todo_tokens'
 const ACTIVE_KEY = 'todo_last_active'
 const IDLE_LIMIT = 2 * 60 * 60 * 1000  // 2小时（毫秒）
+
+export const AUTH_SERVER: string =
+  (import.meta.env.VITE_AUTH_SERVER_URL as string | undefined) ?? 'http://localhost:9000'
+
+/** auth-server 原始 TokenResponse 结构（roles 为数组） */
+interface AuthServerTokenResponse {
+  accessToken: string
+  refreshToken: string
+  expiresIn: number
+  user: { id: number; username: string; email: string | null; avatarUrl: string | null; roles: string[] }
+}
+
+/** 将 auth-server 的 token 响应适配为 toDo 内部的 TokenStore 格式 */
+export function adaptAuthToken(r: AuthServerTokenResponse): TokenStore {
+  const roles = r.user.roles ?? []
+  const role: User['role'] = roles.includes('admin') ? 'admin'
+    : roles.includes('user') ? 'user'
+    : 'guest'
+  return {
+    accessToken: r.accessToken,
+    refreshToken: r.refreshToken,
+    user: {
+      id: r.user.id,
+      username: r.user.username,
+      email: r.user.email ?? '',
+      avatarUrl: r.user.avatarUrl ?? undefined,
+      role,
+    },
+  }
+}
 
 // -------- Token 持久化（localStorage）--------
 
@@ -41,21 +71,15 @@ export function touchActive(): void {
 
 async function tryRefresh(refreshToken: string): Promise<boolean> {
   try {
-    const res = await fetch(`${BASE}/auth/refresh`, {
+    const res = await fetch(`${AUTH_SERVER}/auth/refresh`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Cache-Control': 'no-cache'
-      },
-      body: JSON.stringify({ refreshToken })
+      headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' },
+      body: JSON.stringify({ refreshToken }),
     })
-    if (!res.ok && res.status !== 304) return false
-    const data: ApiResponse<{ accessToken: string; refreshToken: string; user: import('@/types').User }> = await res.json()
-    if (data.code === 200) {
-      const tokens = getTokens()!
-      setTokens({ ...tokens, accessToken: data.data.accessToken, refreshToken: data.data.refreshToken })
-      return true
-    }
+    if (!res.ok) return false
+    const data = await res.json()
+    setTokens(adaptAuthToken(data))
+    return true
   } catch {}
   return false
 }

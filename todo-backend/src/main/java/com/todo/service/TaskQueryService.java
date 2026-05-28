@@ -81,9 +81,9 @@ public class TaskQueryService {
 
     public TaskDto.TaskStats stats(Long userId) {
         long active = taskMapper.selectCount(new LambdaQueryWrapper<Task>()
-                .eq(Task::getUserId, userId).eq(Task::getDone, 0).eq(Task::getDeleted, 0));
+                .eq(Task::getUserId, userId).eq(Task::getDone, false).eq(Task::getDeleted, 0));
         long done = taskMapper.selectCount(new LambdaQueryWrapper<Task>()
-                .eq(Task::getUserId, userId).eq(Task::getDone, 1).eq(Task::getDeleted, 0));
+                .eq(Task::getUserId, userId).eq(Task::getDone, true).eq(Task::getDeleted, 0));
         return new TaskDto.TaskStats(active + done, active, done);
     }
 

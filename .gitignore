@@ -27,6 +27,7 @@ todo-vue/yarn-error.log*
 # Agent / Claude harness 本地状态
 .agents/
 .claude/worktrees/
+.codegraph/
 
 # OS
 .DS_Store

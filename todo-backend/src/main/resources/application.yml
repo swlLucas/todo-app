@@ -101,6 +101,11 @@ app:
     # 公众号模板消息 ID（任务提醒）
     mp-reminder-template-id: ${WX_MP_REMINDER_TEMPLATE_ID:}
 
+auth:
+  issuer-uri: ${AUTH_ISSUER_URI:http://localhost:9000}
+  app-code: todo
+  enforce-audience: true
+
 logging:
   level:
     com.todo: DEBUG

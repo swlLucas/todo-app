@@ -80,6 +80,12 @@
             <scope>runtime</scope>
         </dependency>
 
+        <!-- Resource server primitives for validating RS256 JWTs issued by the standalone auth-server -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-oauth2-resource-server</artifactId>
+        </dependency>
+
         <!-- AWS S3 SDK（兼容七牛云/MinIO/OSS 等 S3 协议） -->
         <dependency>
             <groupId>software.amazon.awssdk</groupId>

@@ -21,7 +21,7 @@
 | 数据库 | PostgreSQL 16 |
 | 缓存 | Redis 7 (Lettuce + 连接池) |
 | 消息队列 | RabbitMQ |
-| 认证 | JWT (jjwt 0.12.6) + Spring Security |
+| 认证 | 独立 auth-server RS256/JWKS + Spring Security；legacy HS256 JWT 兼容 |
 | 文件存储 | S3 协议兼容（七牛云/MinIO/OSS） |
 | 构建 | Maven |
 
@@ -56,11 +56,13 @@ todo-v4.1/
 ├── CLAUDE.md                          # 本文件
 ├── DEV_NOTES.md                       # 开发经验日志
 ├── deploy.sh                          # 一键构建+部署脚本
-├── docker-compose.yml                 # 编排 postgres/redis/rabbitmq/backend/frontend
+├── docker-compose.yml                 # 编排 postgres/redis/rabbitmq/backend/frontend，并接入外部 todo-auth-server
+├── create-auth-db.sh                  # PostgreSQL 首次初始化时创建 auth_db
 ├── upgrade-roles.sql                  # 数据库迁移脚本
 ├── upgrade-v3.8.sql                   # v3.8 全文搜索基础设施迁移（tsvector + pg_trgm）
 ├── upgrade-v4.3.sql                   # 公众号支持（user_wechat_bindings.app_type 列）
 ├── upgrade-v4.5.sql                   # 运动类型分类（tasks/task_templates.sport_type）
+├── upgrade-v5.0-auth-server.sql       # 接入独立 auth-server 的用户 ID 映射/本地 users projection 迁移
 │
 ├── todo-backend/                      # Spring Boot 后端
 │   ├── Dockerfile                     # 多阶段构建→生产镜像
@@ -68,7 +70,7 @@ todo-v4.1/
 │   └── src/main/java/com/todo/
 │       ├── TodoApplication.java       # 入口
 │       ├── config/
-│       │   ├── SecurityConfig.java    # Spring Security + CORS + JWT filter
+│       │   ├── SecurityConfig.java    # Spring Security + CORS + JWKS/legacy JWT filter chain
 │       │   ├── OpenApiConfig.java     # SpringDoc OpenAPI 配置（JWT Bearer 安全方案）
 │       │   ├── RedisConfig.java       # Lettuce 连接池 + Jackson2JsonRedisSerializer
 │       │   ├── OssConfig.java         # S3 客户端（path-style）
@@ -76,7 +78,7 @@ todo-v4.1/
 │       │   ├── RabbitMqConfig.java    # 消息队列定义
 │       │   └── NoCacheFilter.java     # no-cache 响应头（不干扰 CORS OPTIONS）
 │       ├── controller/
-│       │   ├── AuthController.java    # register/login/refresh/logout/me + forgot-password/reset-password + wechat-mp-login
+│       │   ├── AuthController.java    # local profile/password/wechat endpoints；账号密码登录/注册/刷新由 auth-server 接管
 │       │   ├── TaskController.java    # CRUD + toggle/copy/bulk/stats + /search 全文搜索
 │       │   ├── SubTaskController.java
 │       │   ├── FileController.java    # upload/upload-batch/presign
@@ -93,8 +95,9 @@ todo-v4.1/
 │       │   ├── WechatCallbackController.java  # 公众号消息回调（签名验证 + 事件处理）
 │       │   └── HealthController.java # /health 健康检查
 │       ├── security/
-│       │   ├── JwtUtil.java           # token 签发/解析（HS256, 32字节密钥要求）
-│       │   ├── JwtAuthFilter.java     # 请求拦截 JWT 校验
+│       │   ├── JwksAuthFilter.java    # 校验独立 auth-server 签发的 RS256 JWT（JWKS）
+│       │   ├── JwtUtil.java           # legacy HS256 token 签发/解析（主要保留给微信登录兼容）
+│       │   ├── JwtAuthFilter.java     # legacy HS256 JWT 校验；JwksAuthFilter 成功后不再接管
 │       │   ├── AuthUser.java          # Spring Security Principal
 │       │   └── SecurityUtils.java     # 获取当前登录用户
 │       ├── entity/                    # 数据库实体 (MyBatis-Plus)
@@ -128,7 +131,7 @@ todo-v4.1/
 │       ├── App.vue
 │       ├── router/index.ts            # 路由 + 导航守卫（auth / admin 校验）
 │       ├── api/                       # HTTP 请求层（统一 http.ts 基础模块）
-│       │   ├── http.ts                 # Axios 封装 + 拦截器（JWT 注入/2h 超时检测）
+│       │   ├── http.ts                 # fetch 封装 + Bearer 注入/2h 超时检测/auth-server refresh
 │       │   ├── notification.ts         # 通知 API（list / unreadCount / markRead / markAllRead）
 │       │   └── generated/              # 自动生成的类型 + SDK（@hey-api/openapi-ts）
 │       ├── stores/                    # Pinia 状态管理
@@ -154,10 +157,14 @@ todo-v4.1/
 - 响应统一格式 `ApiResponse<T>(code, message, data)`
 
 ### 2. 认证安全
-- JWT 双 token 模式：access token（短时效） + refresh token（Redis 持久化）
-- HS256 签名，密钥强制 32 字节以上 (`JwtUtil.init()`)
-- 登出时 access token 加入 Redis 黑名单，refresh token 从 Redis 删除
-- 2 小时无操作自动清除本地 token（前端 `getTokens()` 检查 `todo_last_active`）
+- 最新认证主链路已迁移到服务器已部署的独立 `auth-server`：前端账号密码登录/注册/刷新/登出直接请求 `VITE_AUTH_SERVER_URL`（本地默认 `http://localhost:9000`，生产为 `/auth-server`），请求体带 `appCode: "todo"`。
+- 生产 auth-server 运行在外部 Docker 网络容器 `todo-auth-server:9000`，前端 Nginx 将 `/auth-server/` 反代到该容器；公开 issuer 为 `http://115.190.233.2:3000/auth-server`，健康检查为 `http://115.190.233.2:3000/auth-server/actuator/health`。
+- `auth-server` 签发 RS256 JWT，并通过 JWKS 暴露公钥；todo 后端使用 Spring Security OAuth2 Resource Server 的 `JwtDecoder` + 本地 `JwksAuthFilter` 校验 RS256 token，配置 `auth.issuer-uri=http://115.190.233.2:3000/auth-server`、`auth.app-code=todo`、`auth.enforce-audience=true`。
+- 后端认证过滤顺序：`JwksAuthFilter` 先识别并校验 RS256 token，解析 `uid`、`preferred_username`/`sub`、`roles` 后写入 `AuthUser` 和 `ROLE_*`；legacy `JwtAuthFilter` 只处理旧 HS256 token。
+- `SecurityConfig` 保持无状态 Session；`/admin/**` 需要 `ROLE_ADMIN`，POST/PUT/PATCH/DELETE 需要 `ROLE_USER` 或 `ROLE_ADMIN`，其余业务接口要求已认证。
+- legacy HS256 JWT 仍保留给微信 OAuth 登录、微信绑定等本地兼容路径；`JWT_SECRET` 仍必须配置且至少 32 字节。
+- 前端仍把统一后的 `TokenStore` 保存到 `localStorage(todo_tokens)`，2 小时无操作由 `todo_last_active` 清理；401 时通过 `AUTH_SERVER /auth/refresh` 换新 token。
+- v5.0 迁移脚本 `upgrade-v5.0-auth-server.sql` 新增 `auth_user_id_mapping`，并在本地 `users` projection 上补 `auth_user_id`；`users` 仍保留给微信绑定、头像/用户名等 todo 本地资料。
 
 ### 3. 文件系统
 - 上传到 S3 兼容 OSS（七牛云/MinIO/阿里云 OSS），路径按 `uploads/yyyy/MM/dd/uuid.ext` 组织
@@ -235,11 +242,11 @@ todo-v4.1/
 **架构概览：** 公众号 = 现有 todo-vue（OAuth 适配 + 移动端优化）
 
 #### OAuth 网页授权登录
-- **流程：** 检测微信浏览器 UA → 显示「微信一键登录」按钮 → 跳转 `sns/oauth2/authorize` → 回调带 `code` → 调用 `POST /auth/wechat-mp-login` → 后端 `mpCode2Token` 换 openid → 签发 JWT
+- **流程：** 检测微信浏览器 UA → 显示「微信一键登录」按钮 → 跳转 `sns/oauth2/authorize` → 回调带 `code` → 调用 todo 后端 `POST /auth/wechat-mp-login` → 后端 `mpCode2Token` 换 openid → 签发 legacy HS256 JWT 并适配为前端 `TokenStore`
 - **后端端点：** `AuthController.wechatMpLogin()` → `AuthService.loginByWechatMp()` → `WechatApiService.mpCode2Token()`
 - **核心方法：** `loginByWechatOpenid(openid, appType, nickname, avatarUrl, unionid)` — 被小程序和公众号共用
 - **用户绑定表：** `user_wechat_bindings` 增加 `app_type` 字段（`miniprogram` / `mp`），同用户可绑定两个平台
-- **Dual login：** 登录页同时支持微信 OAuth 和用户名密码
+- **Dual login：** 登录页同时支持微信 OAuth 和用户名密码；用户名密码登录/注册/刷新/登出走独立 `auth-server`，微信 OAuth 暂保留 todo 后端兼容路径。
 
 #### 消息回调
 - **端点：** `GET/POST /wechat/callback`（SecurityConfig 放行）
@@ -418,6 +425,7 @@ REDIS_HOST=115.190.233.2
 REDIS_PORT=6379
 REDIS_PASSWORD=xxx
 JWT_SECRET=xxx（至少32字节）
+AUTH_ISSUER_URI=http://115.190.233.2:3000/auth-server
 OSS_ACCESS_KEY=xxx
 OSS_SECRET_KEY=xxx
 RABBITMQ_HOST=115.190.233.2
@@ -430,6 +438,8 @@ WX_MP_TOKEN=xxx（公众号回调Token，自定义随机字符串）
 WX_MP_REMINDER_TEMPLATE_ID=xxx（模板消息ID，申请后填写）
 ```
 
+前端 auth-server 地址通过 `todo-vue/.env.*` 提供：本地开发 `VITE_AUTH_SERVER_URL=http://localhost:9000`，生产构建 `VITE_AUTH_SERVER_URL=/auth-server`，由前端 Nginx 反代到外部 Docker 网络中的 `todo-auth-server:9000`。
+
 **密码含特殊字符**：在连接串中需 URL 编码（如 `?` → `%3F`，`*` → `%2A`）。
 
 ### Docker 容器名称
@@ -438,6 +448,7 @@ WX_MP_REMINDER_TEMPLATE_ID=xxx（模板消息ID，申请后填写）
 | PostgreSQL | `todo-postgres` |
 | Redis | `todo-redis` |
 | RabbitMQ | `todo-rabbitmq` |
+| auth-server | `todo-auth-server`（独立部署，接入同一个 Docker network） |
 | 后端 | `todo-backend` |
 | 前端 | `todo-frontend` |
 
@@ -716,6 +727,41 @@ qmd embed
 
 ---
 
+## CodeGraph — 代码结构索引
+
+本项目已在仓库根目录初始化 CodeGraph，本地索引目录为 `.codegraph/`，只用于当前机器的代码结构检索和影响面分析，不提交到 git。当前机器已全局安装 `@colbymchenry/codegraph` 0.9.4，并通过官方安装器接入 Codex CLI 与 Claude Code 的 MCP 配置；新会话需要重启 agent 后加载。
+
+### 初始化与更新
+
+```powershell
+codegraph init -i .
+codegraph sync .
+```
+
+### 常用查询
+
+```powershell
+# 查看索引状态
+codegraph status .
+
+# 搜索符号
+codegraph query TaskController
+
+# 为任务生成上下文
+codegraph context "TaskController create task"
+
+# 分析影响面
+codegraph impact TaskController
+```
+
+### 使用约定
+
+- 开发前优先用 CodeGraph 定位相关 Controller / Service / Mapper / 前端组件，再结合 QMD 搜文档和历史约定。
+- 修改代码后若要继续使用 CodeGraph 查询，先运行 `codegraph sync .` 更新索引。
+- CodeGraph 适合当前代码结构和影响面分析；历史决策、部署规则和踩坑记录仍以 `AGENTS.md` / `CLAUDE.md` / QMD / agent memory 为准。
+
+---
+
 ## 版本管理与发布
 
 ### 版本号规范
@@ -796,7 +842,7 @@ git tag -a v4.2.0 -m "..."    # 创建带注释的 tag
 ## P0 修复记录（v4.3.2 评估，2026-05-20）
 
 - `FileController.presign()` 已增加所有权校验：只有当前用户未删除任务下绑定过的 `task_images.url` 才能生成预签名 URL。
-- `AuthService.logout()` 当前实现已按 access token 剩余有效期设置 Redis 黑名单 TTL，并由测试覆盖。
+- `AuthService.logout()` 当前只对应 legacy HS256 兼容路径，并已按 access token 剩余有效期设置 Redis 黑名单 TTL；账号密码主链路登出走独立 `auth-server`。
 - `TaskMutationService` 普通删除、批量删除、清理已完成任务只进入回收站；手动清空或 30 天过期 purge 时同步清理子任务、图片、链接和标签关联，兼顾恢复窗口和孤儿数据收口。
 - 冰淇淋换算常数统一为 `AppConstants.MINUTES_PER_ICECREAM`，`TaskMutationService`、`TemplateService`、`DataService` 不再各自定义 `45`。
 

@@ -14,7 +14,8 @@ services:
       TZ: Asia/Shanghai
     volumes:
       - /data/postgres:/var/lib/postgresql/data
-      - ./todo-backend/src/main/resources/schema.sql:/docker-entrypoint-initdb.d/schema.sql:ro
+      - ./todo-backend/src/main/resources/schema.sql:/docker-entrypoint-initdb.d/01_todo_schema.sql:ro
+      - ./create-auth-db.sh:/docker-entrypoint-initdb.d/02_create_auth_db.sh:ro
     ports:
       - "5432:5432"
     healthcheck:
@@ -81,6 +82,7 @@ services:
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?RABBITMQ_PASSWORD is required}
       WX_APP_ID: ${WX_APP_ID:-}
       WX_APP_SECRET: ${WX_APP_SECRET:-}
+      AUTH_ISSUER_URI: ${AUTH_ISSUER_URI:-http://115.190.233.2:3000/auth-server}
       TZ: Asia/Shanghai
     depends_on:
       postgres:
