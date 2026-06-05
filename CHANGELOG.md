@@ -12,6 +12,9 @@
 ### Fixed
 - 图片不显示根因修复：`application-prod.yml` CORS 白名单加入 `https://5vvvl.top,https://*.5vvvl.top`。此前通过新域名 `todo.5vvvl.top` 访问时，浏览器同源 POST `/files/presign` 携带 Origin header，被 Spring Security 以 `403 Invalid CORS request` 拒绝（curl 不带 Origin 故无法复现），导致 OssImage 回退到失效的旧七牛域名、图片裂开。
 
+### Changed
+- `OssImage` presign 失败后按 1s/3s/6s 退避重试（共 3 次），网络抖动或后端短暂重启不再导致永久裂图，可自愈无需刷新。
+
 ## [4.4.5] - 2026-06-05
 
 ### Fixed
