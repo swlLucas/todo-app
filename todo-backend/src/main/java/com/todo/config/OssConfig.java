@@ -12,6 +12,7 @@ public class OssConfig {
     private String bucket = "";
     private String domain = "";
     private String prefix = "todo/uploads";
+    private long presignExpireSeconds = 3600;
 
     public String getAccessKey() { return accessKey; }
     public void setAccessKey(String accessKey) { this.accessKey = accessKey; }
@@ -23,4 +24,6 @@ public class OssConfig {
     public void setDomain(String domain) { this.domain = domain; }
     public String getPrefix() { return prefix; }
     public void setPrefix(String prefix) { this.prefix = prefix; }
+    public long getPresignExpireSeconds() { return presignExpireSeconds; }
+    public void setPresignExpireSeconds(long presignExpireSeconds) { this.presignExpireSeconds = presignExpireSeconds; }
 }

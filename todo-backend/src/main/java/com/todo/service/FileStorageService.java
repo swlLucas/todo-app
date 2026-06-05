@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.net.URI;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
@@ -71,10 +72,17 @@ public class FileStorageService {
         return files.stream().map(this::store).toList();
     }
 
-    // -------- 公开 URL（bucket 公开读，直接返回 CDN 链接） --------
+    // -------- 预签名 URL（兼容公开/私有 bucket，同时修正旧域名失效问题） --------
 
     public String generatePresignedUrl(String storedUrl) {
-        return storedUrl;
+        // 从存量 URL 提取 key（兼容任意旧域名），用当前配置 domain 重建，再签名
+        String key = extractKeyFromAnyUrl(storedUrl);
+        String freshUrl = key != null ? trimSlash(oss.getDomain()) + "/" + encodePath(key) : storedUrl;
+        if (oss.getAccessKey().isBlank() || oss.getSecretKey().isBlank()) {
+            return freshUrl;
+        }
+        Auth auth = Auth.create(oss.getAccessKey(), oss.getSecretKey());
+        return auth.privateDownloadUrl(freshUrl, oss.getPresignExpireSeconds());
     }
 
     // -------- 删除 --------
@@ -119,6 +127,18 @@ public class FileStorageService {
         if (url == null) return null;
         String prefix = trimSlash(oss.getDomain()) + "/";
         return url.startsWith(prefix) ? url.substring(prefix.length()) : null;
+    }
+
+    // 兼容任意旧域名：先尝试配置域名前缀，再从 URI path 中提取 key
+    private String extractKeyFromAnyUrl(String url) {
+        if (url == null) return null;
+        String key = extractKey(url);
+        if (key != null) return key;
+        try {
+            String path = URI.create(url).getPath();
+            if (path != null && path.startsWith("/")) return path.substring(1);
+        } catch (Exception ignored) {}
+        return null;
     }
 
     private void validate(MultipartFile file) {

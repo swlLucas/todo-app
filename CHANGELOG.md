@@ -7,6 +7,13 @@
 
 ## [Unreleased]
 
+## [4.4.3] - 2026-06-05
+
+### Fixed
+- 修复存量图片 URL 使用过期七牛测试域名（`hd-bkt.clouddn.com`）导致 `ERR_CONNECTION_CLOSED` 的问题：`generatePresignedUrl` 从存量 URL 中提取 key，用当前配置域名重建后返回签名链接，兼容任意旧域名。
+- `application-prod.yml` 中 `base-url` 字段更正为 `domain`，补充 `presign-expire-seconds`（3600s）。
+- `OssConfig` 新增 `presignExpireSeconds` 字段。
+
 ## [4.4.2] - 2026-06-05
 
 ### Changed

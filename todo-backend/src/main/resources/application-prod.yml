@@ -64,8 +64,7 @@ app:
     access-key: ${OSS_ACCESS_KEY}
     secret-key: ${OSS_SECRET_KEY}
     bucket: a2sssss
-    base-url: http://te5imn8rw.hd-bkt.clouddn.com
-    region: cn-east-1
+    domain: ${QINIU_DOMAIN:https://img.5vvvl.top}
     presign-expire-seconds: 3600
   jwt:
     secret: ${JWT_SECRET}
