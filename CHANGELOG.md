@@ -7,6 +7,11 @@
 
 ## [Unreleased]
 
+## [4.4.4] - 2026-06-05
+
+### Fixed
+- 移除 nginx `pv` cookie 闸门，`todo.5vvvl.top` 对所有访客直接可访问，不再重定向到 `5vvvl.top`。
+
 ## [4.4.3] - 2026-06-05
 
 ### Fixed
