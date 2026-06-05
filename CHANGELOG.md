@@ -7,6 +7,16 @@
 
 ## [Unreleased]
 
+## [4.4.2] - 2026-06-05
+
+### Changed
+- 文件存储从 AWS S3 SDK 切换到七牛云原生 SDK（qiniu-java-sdk 7.19.0）。
+- OSS 配置字段统一为 `app.oss.{access-key,secret-key,bucket,domain,prefix}`，通过环境变量 `OSS_ACCESS_KEY`、`OSS_SECRET_KEY`、`QINIU_BUCKET`、`QINIU_DOMAIN`、`QINIU_PREFIX` 注入。
+- bucket 公开读，文件访问改为直接返回 CDN 公开 URL（`https://img.5vvvl.top/…`），移除预签名逻辑。
+
+### Fixed
+- nginx pv 闸门重定向地址从 `http://115.190.233.2/` 更正为 `https://5vvvl.top/`。
+
 ## [4.4.1] - 2026-05-28
 
 ### Fixed

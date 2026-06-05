@@ -77,14 +77,11 @@ app:
     from: ${MAIL_FROM:}
     from-name: ${MAIL_FROM_NAME:Todo App}
   oss:
-    endpoint: https://s3.cn-east-1.qiniucs.com
-    access-key: ${OSS_ACCESS_KEY:}        # dev 默认空，本地不上传图片可不设
+    access-key: ${OSS_ACCESS_KEY:}
     secret-key: ${OSS_SECRET_KEY:}
-    bucket: a2sssss
-    # 七牛云文件公开访问 URL，通常是绑定的自定义域名或 S3 域名
-    base-url: http://te5imn8rw.hd-bkt.clouddn.com
-    region: cn-east-1
-    presign-expire-seconds: 3600   # 预签名 URL 有效期 1 小时
+    bucket: ${QINIU_BUCKET:a2sssss}
+    domain: ${QINIU_DOMAIN:https://img.5vvvl.top}
+    prefix: ${QINIU_PREFIX:todo/uploads}
   jwt:
     secret: ${JWT_SECRET:dev-jwt-secret-key-must-be-at-least-32-chars-long-for-hs256}
     access-token-expire-ms: 7200000

@@ -1,25 +1,21 @@
 package com.todo.service;
 
+import com.qiniu.http.Response;
+import com.qiniu.storage.BucketManager;
+import com.qiniu.storage.Configuration;
+import com.qiniu.storage.Region;
+import com.qiniu.storage.UploadManager;
+import com.qiniu.util.Auth;
+import com.todo.config.OssConfig;
 import com.todo.exception.BusinessException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
-import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
-import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
-import software.amazon.awssdk.core.sync.RequestBody;
-import software.amazon.awssdk.regions.Region;
-import software.amazon.awssdk.services.s3.S3Client;
-import software.amazon.awssdk.services.s3.S3Configuration;
-import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
-import software.amazon.awssdk.services.s3.model.PutObjectRequest;
-import software.amazon.awssdk.services.s3.presigner.S3Presigner;
-import software.amazon.awssdk.services.s3.presigner.model.GetObjectPresignRequest;
 
 import java.io.IOException;
-import java.net.URI;
-import java.time.Duration;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
@@ -31,28 +27,10 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class FileStorageService {
 
-    private final S3Client s3Client;
+    private final OssConfig oss;
 
-    @Value("${app.oss.endpoint}")
-    private String endpoint;
-
-    @Value("${app.oss.access-key}")
-    private String accessKey;
-
-    @Value("${app.oss.secret-key}")
-    private String secretKey;
-
-    @Value("${app.oss.bucket}")
-    private String bucket;
-
-    @Value("${app.oss.base-url}")
-    private String baseUrl;
-
-    @Value("${app.oss.region:cn-east-1}")
-    private String region;
-
-    @Value("${app.oss.presign-expire-seconds:3600}")
-    private long presignExpireSeconds;
+    private final UploadManager uploadManager =
+            new UploadManager(Configuration.create(Region.autoRegion()));
 
     private static final Set<String> ALLOWED_TYPES = Set.of(
             "image/jpeg", "image/png", "image/gif", "image/webp", "image/bmp"
@@ -63,25 +41,23 @@ public class FileStorageService {
 
     public StoredFile store(MultipartFile file) {
         validate(file);
-
         String ext     = getExt(file.getOriginalFilename());
         String dateDir = LocalDate.now().format(DateTimeFormatter.ofPattern("yyyy/MM/dd"));
-        String key     = "uploads/" + dateDir + "/" + UUID.randomUUID().toString().replace("-", "") + ext;
-
+        String key     = trimSlash(oss.getPrefix()) + "/" + dateDir + "/"
+                         + UUID.randomUUID().toString().replace("-", "") + ext;
         try {
-            s3Client.putObject(
-                PutObjectRequest.builder()
-                    .bucket(bucket).key(key)
-                    .contentType(file.getContentType())
-                    .contentLength(file.getSize())
-                    .build(),
-                RequestBody.fromInputStream(file.getInputStream(), file.getSize())
-            );
-            // 存储 key，访问时动态生成预签名 URL
-            String storedUrl = baseUrl + "/" + key;
+            byte[] bytes = file.getInputStream().readAllBytes();
+            String mime  = file.getContentType() != null ? file.getContentType() : "image/png";
+            Auth auth    = Auth.create(oss.getAccessKey(), oss.getSecretKey());
+            String token = auth.uploadToken(oss.getBucket(), key);
+            Response resp = uploadManager.put(bytes, key, token, null, mime, false);
+            if (!resp.isOK()) {
+                throw new BusinessException("七牛上传失败：" + resp.bodyString());
+            }
             log.info("OSS upload success, key={}", key);
-            return new StoredFile(storedUrl, file.getOriginalFilename(), file.getSize());
-
+            return new StoredFile(publicUrl(key), file.getOriginalFilename(), file.getSize());
+        } catch (BusinessException e) {
+            throw e;
         } catch (IOException e) {
             log.error("OSS upload IO failed", e);
             throw new BusinessException("文件上传失败，请稍后重试");
@@ -95,35 +71,10 @@ public class FileStorageService {
         return files.stream().map(this::store).toList();
     }
 
-    // -------- 生成预签名访问 URL --------
+    // -------- 公开 URL（bucket 公开读，直接返回 CDN 链接） --------
 
     public String generatePresignedUrl(String storedUrl) {
-        if (storedUrl == null) return null;
-        String key = extractKey(storedUrl);
-        if (key == null) return storedUrl;
-
-        try (S3Presigner presigner = S3Presigner.builder()
-                .endpointOverride(URI.create(endpoint))
-                .credentialsProvider(StaticCredentialsProvider.create(
-                        AwsBasicCredentials.create(accessKey, secretKey)))
-                .serviceConfiguration(S3Configuration.builder()
-                        .pathStyleAccessEnabled(true)
-                        .chunkedEncodingEnabled(false)
-                        .build())
-                .region(Region.of(region))
-                .build()) {
-
-            return presigner.presignGetObject(
-                GetObjectPresignRequest.builder()
-                    .signatureDuration(Duration.ofSeconds(presignExpireSeconds))
-                    .getObjectRequest(r -> r.bucket(bucket).key(key))
-                    .build()
-            ).url().toString();
-
-        } catch (Exception e) {
-            log.warn("Generate presigned url failed for key={}: {}", key, e.getMessage());
-            return storedUrl;
-        }
+        return storedUrl;
     }
 
     // -------- 删除 --------
@@ -131,15 +82,44 @@ public class FileStorageService {
     public void delete(String storedUrl) {
         String key = extractKey(storedUrl);
         if (key == null) return;
+        if (oss.getAccessKey().isBlank() || oss.getSecretKey().isBlank() || oss.getBucket().isBlank()) {
+            log.warn("七牛配置不完整，跳过物理删除：key={}", key);
+            return;
+        }
         try {
-            s3Client.deleteObject(DeleteObjectRequest.builder().bucket(bucket).key(key).build());
-            log.info("OSS delete success, key={}", key);
+            Auth auth = Auth.create(oss.getAccessKey(), oss.getSecretKey());
+            BucketManager bm = new BucketManager(auth, Configuration.create(Region.autoRegion()));
+            Response resp = bm.delete(oss.getBucket(), key);
+            if (!resp.isOK()) {
+                log.warn("七牛删除失败：key={} status={}", key, resp.statusCode);
+            } else {
+                log.info("OSS delete success, key={}", key);
+            }
         } catch (Exception e) {
             log.warn("OSS delete failed: {}", e.getMessage());
         }
     }
 
-    // -------- 私有工具 --------
+    // -------- 工具 --------
+
+    private String publicUrl(String key) {
+        return trimSlash(oss.getDomain()) + "/" + encodePath(key);
+    }
+
+    private String trimSlash(String s) {
+        return s == null ? "" : s.replaceAll("/+$", "");
+    }
+
+    private String encodePath(String key) {
+        return URLEncoder.encode(key, StandardCharsets.UTF_8)
+                .replace("+", "%20").replace("%2F", "/");
+    }
+
+    private String extractKey(String url) {
+        if (url == null) return null;
+        String prefix = trimSlash(oss.getDomain()) + "/";
+        return url.startsWith(prefix) ? url.substring(prefix.length()) : null;
+    }
 
     private void validate(MultipartFile file) {
         if (file == null || file.isEmpty()) throw new BusinessException("文件为空");
@@ -153,12 +133,6 @@ public class FileStorageService {
         if (filename != null && filename.contains("."))
             return filename.substring(filename.lastIndexOf('.')).toLowerCase();
         return "";
-    }
-
-    private String extractKey(String url) {
-        if (url == null) return null;
-        int idx = url.indexOf("uploads/");
-        return idx >= 0 ? url.substring(idx) : null;
     }
 
     public record StoredFile(String url, String filename, long size) {}
