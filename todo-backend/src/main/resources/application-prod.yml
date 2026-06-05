@@ -71,7 +71,7 @@ app:
     access-token-expire-ms: 7200000
     refresh-token-expire-ms: 604800000
   cors:
-    allowed-origins: http://115.190.233.2,http://115.190.233.2:80,http://115.190.233.2:3000
+    allowed-origins: http://115.190.233.2,http://115.190.233.2:80,http://115.190.233.2:3000,https://5vvvl.top,https://*.5vvvl.top
   wechat:
     app-id: ${WX_APP_ID}
     app-secret: ${WX_APP_SECRET}
