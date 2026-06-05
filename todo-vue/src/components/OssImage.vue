@@ -38,17 +38,29 @@ const displayUrl = computed(() => {
   return signedUrl.value || (failed.value ? props.src || '' : '')
 })
 
+// presign 失败后按退避间隔重试，避免一次网络抖动导致永久裂图
+const RETRY_DELAYS = [1000, 3000, 6000]
+
 watch(() => props.src, async (src) => {
   const seq = ++requestSeq
   signedUrl.value = ''
   failed.value = false
   if (!src) return
 
-  try {
-    const result = await fileApi.presign(src)
-    if (seq === requestSeq) signedUrl.value = result.url || src
-  } catch {
-    if (seq === requestSeq) failed.value = true
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const result = await fileApi.presign(src)
+      if (seq === requestSeq) signedUrl.value = result.url || src
+      return
+    } catch {
+      if (seq !== requestSeq) return            // src 已变化，放弃本轮
+      if (attempt >= RETRY_DELAYS.length) {
+        failed.value = true
+        return
+      }
+      await new Promise(r => setTimeout(r, RETRY_DELAYS[attempt]))
+      if (seq !== requestSeq) return            // 等待期间 src 变化
+    }
   }
 }, { immediate: true })
 </script>
