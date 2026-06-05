@@ -7,6 +7,11 @@
 
 ## [Unreleased]
 
+## [4.4.5] - 2026-06-05
+
+### Fixed
+- SSE 实时推送修复：`SseController` 改为优先用 `JwtDecoder` 验证 RS256 token（auth-server 用户），降级保留 HS256 路径（微信登录兼容）；修复前所有 auth-server 用户 SSE 连接持续 401，实时更新完全失效。
+
 ## [4.4.4] - 2026-06-05
 
 ### Fixed
