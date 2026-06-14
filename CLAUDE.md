@@ -47,6 +47,15 @@
 - 健康检查：https://todo.5vvvl.top/api/health
 - SSH/管理：通过服务器 IP `115.190.233.2` 连接
 
+#### 部署拓扑实况（2026-06-14 上线 v5.0.0 时确认，务必先读）
+- **TLS 边缘是宿主机 nginx，不是容器**：宿主 nginx 在 443 用共享证书 `/etc/letsencrypt/live/5vvvl-subs/` 终止 TLS，反代到 `127.0.0.1:3000` 的 `todo-frontend`。容器维持 `3000:80`，**不要让容器去抢 80/443 或在容器内放证书**。同机宿主 nginx 还服务 admin/sgs/note/manga 等子域。
+- **`todo-auth-server` 被 4 个 app 共用**：todo、note-reader、sgs-shanhetu 都校验它签发 token 的 `iss`。改 issuer 必须 **lockstep 同改同重启**，漏一个那个 app 立即 401，且会触发各 app 全站重新登录。
+  - issuer 配置位置：auth-server `/usr/auth-server/auth-server.env`（docker compose，`docker compose up -d --force-recreate` 生效）；note-reader `/usr/noteReader/shared/note-reader.env`（宿主 systemd `note-reader-backend`，:8081）；sgs `/usr/sgs-shanhetu/shared/sgs-shanhetu.env`（宿主 systemd `sgs-shanhetu-backend`，:8082）；todo 走 compose `AUTH_ISSUER_URI`。键名统一 `AUTH_ISSUER_URI`。
+  - 当前 issuer = `https://todo.5vvvl.top/auth-server`（v5.0.0 起）。`auth-admin`(5177)、`translate-*` 无 auth env，不涉及。
+  - 完整切换/回滚步骤见 `HTTPS_MIGRATION.md`。
+- **`deploy.sh` 备份校验必须用容器内 pg_restore**：宿主机 pg_restore 版本比容器 postgres(pg16)旧，直接 `pg_restore --list` 报 `unsupported version (1.15)` 会误中止部署（已修复为始终 `docker exec` 容器内 pg_restore）。
+- **`deploy.ps1` 的 scp 在 Windows 本机可能失败**（`0 file(s) copied`）；可改用 git-bash `scp` 上传 tarball 后远端 `tar + ./deploy.sh`。另外 `$ErrorActionPreference='Stop'` 下不要对 `npm run build` 加 `2>&1`，vite 的 stderr 警告会被当成终止错误。
+
 ---
 
 ## 项目结构
