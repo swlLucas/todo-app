@@ -55,13 +55,10 @@ if [ ! -s "$BACKUP_DIR/$BACKUP_FILE" ]; then
   echo "Database backup file is empty: $BACKUP_DIR/$BACKUP_FILE"
   exit 1
 fi
-if command -v pg_restore >/dev/null 2>&1; then
-  pg_restore --list "$BACKUP_DIR/$BACKUP_FILE" >/dev/null
-else
-  docker cp "$BACKUP_DIR/$BACKUP_FILE" "$POSTGRES_CONTAINER:/tmp/verify_$BACKUP_FILE"
-  docker exec "$POSTGRES_CONTAINER" pg_restore --list "/tmp/verify_$BACKUP_FILE" >/dev/null
-  docker exec "$POSTGRES_CONTAINER" rm -f "/tmp/verify_$BACKUP_FILE"
-fi
+# 始终用容器内 pg_restore 校验：宿主机 pg_restore 可能比容器(pg16)旧，读不了新 dump 格式
+docker cp "$BACKUP_DIR/$BACKUP_FILE" "$POSTGRES_CONTAINER:/tmp/verify_$BACKUP_FILE"
+docker exec "$POSTGRES_CONTAINER" pg_restore --list "/tmp/verify_$BACKUP_FILE" >/dev/null
+docker exec "$POSTGRES_CONTAINER" rm -f "/tmp/verify_$BACKUP_FILE"
 docker exec "$POSTGRES_CONTAINER" rm -f "/tmp/$BACKUP_FILE"
 echo "Database backup completed: $BACKUP_DIR/$BACKUP_FILE"
 echo "Production snapshot saved: $BACKUP_DIR/$SNAPSHOT_FILE"
