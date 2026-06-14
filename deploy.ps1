@@ -160,7 +160,7 @@ if ($Version -and $tagExists) {
 
 Write-Host ""
 Write-Host "===== 部署完成 =====" -ForegroundColor Green
-Write-Host "访问: http://115.190.233.2:3000" -ForegroundColor Green
+Write-Host "访问: https://todo.5vvvl.top" -ForegroundColor Green
 if ($Version) {
   Write-Host "版本: $Version" -ForegroundColor Green
 } else {

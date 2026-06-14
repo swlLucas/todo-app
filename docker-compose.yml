@@ -112,11 +112,7 @@ services:
     container_name: todo-frontend
     restart: unless-stopped
     ports:
-      - "80:80"
-      - "443:443"
-    volumes:
-      - /etc/letsencrypt:/etc/letsencrypt:ro
-      - /data/certbot/www:/var/www/certbot:ro
+      - "3000:80"
     depends_on:
       backend:
         condition: service_healthy
