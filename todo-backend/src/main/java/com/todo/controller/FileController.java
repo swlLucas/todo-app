@@ -2,14 +2,12 @@ package com.todo.controller;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.todo.dto.ApiResponse;
-import com.todo.entity.Anime;
-import com.todo.entity.User;
+import com.todo.entity.FileObject;
 import com.todo.exception.BusinessException;
-import com.todo.mapper.AnimeMapper;
-import com.todo.mapper.TaskImageMapper;
-import com.todo.mapper.UserMapper;
+import com.todo.mapper.FileObjectMapper;
 import com.todo.security.SecurityUtils;
 import com.todo.service.FileStorageService;
+import com.todo.service.RateLimitService;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
@@ -23,19 +21,22 @@ import java.util.List;
 public class FileController {
 
     private final FileStorageService fileStorageService;
-    private final TaskImageMapper taskImageMapper;
-    private final AnimeMapper animeMapper;
-    private final UserMapper userMapper;
+    private final FileObjectMapper fileObjectMapper;
+    private final RateLimitService rateLimitService;
 
     @PostMapping("/upload")
     public ApiResponse<FileStorageService.StoredFile> upload(@RequestParam("file") MultipartFile file) {
-        return ApiResponse.success(fileStorageService.store(file));
+        Long userId = SecurityUtils.currentUserId();
+        rateLimitService.checkUpload(userId);
+        return ApiResponse.success(fileStorageService.store(userId, file));
     }
 
     @PostMapping("/upload-batch")
     public ApiResponse<List<FileStorageService.StoredFile>> uploadBatch(
             @RequestParam("files") List<MultipartFile> files) {
-        return ApiResponse.success(fileStorageService.storeAll(files));
+        Long userId = SecurityUtils.currentUserId();
+        rateLimitService.checkUpload(userId);
+        return ApiResponse.success(fileStorageService.storeAll(userId, files));
     }
 
     @PostMapping("/presign")
@@ -43,6 +44,7 @@ public class FileController {
         String url = req.getUrl();
         if (url != null && !url.isBlank()) {
             Long userId = SecurityUtils.currentUserId();
+            rateLimitService.checkPresign(userId);
             if (!isOwnedUploadedUrl(url, userId)) {
                 throw new BusinessException(403, "Forbidden file access");
             }
@@ -52,20 +54,11 @@ public class FileController {
     }
 
     private boolean isOwnedUploadedUrl(String url, Long userId) {
-        if (taskImageMapper.countOwnedActiveByUrl(url, userId) > 0) {
-            return true;
-        }
-        Long avatarCount = userMapper.selectCount(new LambdaQueryWrapper<User>()
-                .eq(User::getId, userId)
-                .eq(User::getAvatarUrl, url));
-        if (avatarCount > 0) {
-            return true;
-        }
-        Long animeCoverCount = animeMapper.selectCount(new LambdaQueryWrapper<Anime>()
-                .eq(Anime::getUserId, userId)
-                .eq(Anime::getCoverUrl, url)
-                .eq(Anime::getDeleted, 0));
-        return animeCoverCount > 0;
+        String objectKey = fileStorageService.extractObjectKey(url);
+        if (objectKey == null) return false;
+        return fileObjectMapper.selectCount(new LambdaQueryWrapper<FileObject>()
+                .eq(FileObject::getUserId, userId)
+                .eq(FileObject::getObjectKey, objectKey)) > 0;
     }
 
     @Data

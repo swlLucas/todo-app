@@ -604,6 +604,16 @@ export type Sports = {
     byType?: Array<SportTypeSummary>;
 };
 
+export type ApiResponseTicketResponse = {
+    code?: number;
+    message?: string;
+    data?: TicketResponse;
+};
+
+export type TicketResponse = {
+    ticket?: string;
+};
+
 export type SseEmitter = {
     timeout?: number;
 };
@@ -1922,11 +1932,28 @@ export type DashboardResponses = {
 
 export type DashboardResponse2 = DashboardResponses[keyof DashboardResponses];
 
+export type TicketData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/sse/ticket';
+};
+
+export type TicketResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponseTicketResponse;
+};
+
+export type TicketResponse2 = TicketResponses[keyof TicketResponses];
+
 export type StreamData = {
     body?: never;
     path?: never;
-    query: {
-        token: string;
+    query?: {
+        ticket?: string;
+        token?: string;
     };
     url: '/sse/stream';
 };

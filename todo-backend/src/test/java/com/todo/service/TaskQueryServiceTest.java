@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.todo.dto.TaskDto;
 import com.todo.entity.Anime;
+import com.todo.entity.Tag;
 import com.todo.entity.Task;
 import com.todo.exception.NotFoundException;
 import com.todo.mapper.AnimeMapper;
@@ -51,6 +52,12 @@ class TaskQueryServiceTest {
         MapperBuilderAssistant assistant = new MapperBuilderAssistant(config, "");
         assistant.setCurrentNamespace(Task.class.getName());
         TableInfoHelper.initTableInfo(assistant, Task.class);
+        assistant = new MapperBuilderAssistant(config, "");
+        assistant.setCurrentNamespace(Anime.class.getName());
+        TableInfoHelper.initTableInfo(assistant, Anime.class);
+        assistant = new MapperBuilderAssistant(config, "");
+        assistant.setCurrentNamespace(Tag.class.getName());
+        TableInfoHelper.initTableInfo(assistant, Tag.class);
     }
 
     private Task task() {
@@ -123,6 +130,16 @@ class TaskQueryServiceTest {
     // ── get ───────────────────────────────────────────────────────────
 
     @Test
+    void list_withForeignTag_throws() {
+        when(tagMapper.selectCount(any())).thenReturn(0L);
+
+        assertThatThrownBy(() -> queryService.list(USER_ID, "all",
+                null, null, null, 999L, 0, 50))
+                .isInstanceOf(NotFoundException.class)
+                .hasMessageContaining("Tag not found");
+    }
+
+    @Test
     void get_existingTask_returnsTask() {
         when(taskMapper.selectByIdWithAttachments(TASK_ID, USER_ID)).thenReturn(task());
 
@@ -130,6 +147,18 @@ class TaskQueryServiceTest {
 
         assertThat(result.getId()).isEqualTo(TASK_ID);
         assertThat(result.getText()).isEqualTo("测试任务");
+    }
+
+    @Test
+    void get_withForeignAnimeId_doesNotExposeAnime() {
+        Task task = task();
+        task.setAnimeId(999L);
+        when(taskMapper.selectByIdWithAttachments(TASK_ID, USER_ID)).thenReturn(task);
+        when(animeMapper.selectOne(any())).thenReturn(null);
+
+        TaskDto.TaskResponse result = queryService.get(USER_ID, TASK_ID);
+
+        assertThat(result.getAnime()).isNull();
     }
 
     @Test
@@ -208,7 +237,7 @@ class TaskQueryServiceTest {
         Task t = task();
         t.setRank(0.8);
         when(taskMapper.countByFullText(USER_ID, "测试")).thenReturn(1L);
-        when(taskMapper.selectByFullText(USER_ID, "测试")).thenReturn(List.of(t));
+        when(taskMapper.selectByFullText(USER_ID, "测试", 20, 0)).thenReturn(List.of(t));
 
         TaskDto.SearchResult result = queryService.searchByFullText(USER_ID, "测试", 0, 20);
 

@@ -1,6 +1,8 @@
 package com.todo.dto;
 
 import lombok.*;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Size;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -20,8 +22,13 @@ public class DataDto {
         private String sportType;
         private Integer calories;
         private Integer duration;
+        @Valid
+        @Size(max = 20)
         private List<ImageExport> images;
+        @Valid
+        @Size(max = 20)
         private List<LinkExport> links;
+        @Size(max = 50)
         private List<String> tags;
         private LocalDateTime createdAt;
     }
@@ -49,6 +56,8 @@ public class DataDto {
     public static class JsonExport {
         private LocalDateTime exportedAt;
         private int version;
+        @Valid
+        @Size(max = 1000)
         private List<ExportTask> tasks;
     }
 

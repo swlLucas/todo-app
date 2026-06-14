@@ -6,6 +6,7 @@ import com.todo.config.AppConstants;
 import com.todo.dto.TaskDto;
 import com.todo.entity.Anime;
 import com.todo.entity.SubTask;
+import com.todo.entity.Tag;
 import com.todo.entity.Task;
 import com.todo.entity.TaskImage;
 import com.todo.entity.TaskLink;
@@ -44,6 +45,8 @@ public class TaskMutationService {
 
     @Transactional
     public TaskDto.TaskResponse create(Long userId, TaskDto.CreateRequest req) {
+        validateOwnedAnime(userId, req.getAnimeId());
+        validateOwnedTags(userId, req.getTagIds());
         LocalDate taskDate = req.getTaskDate() != null ? req.getTaskDate() : LocalDate.now();
         Task task = Task.builder()
                 .userId(userId)
@@ -69,7 +72,7 @@ public class TaskMutationService {
         if (req.getTagIds() != null && !req.getTagIds().isEmpty()) {
             queryService.tagMapper.insertTaskTags(task.getId(), req.getTagIds());
         }
-        TaskDto.TaskResponse resp = queryService.enrichAnime(
+        TaskDto.TaskResponse resp = queryService.enrichAnime(userId,
                 TaskDto.TaskResponse.from(queryService.findOwned(userId, task.getId())));
         queryService.attachTags(List.of(resp));
         sseService.push(userId, "task:created", "{\"id\":" + resp.getId() + "}");
@@ -81,6 +84,8 @@ public class TaskMutationService {
     @Transactional
     public TaskDto.TaskResponse update(Long userId, Long id, TaskDto.UpdateRequest req) {
         queryService.findOwned(userId, id);
+        validateOwnedAnime(userId, req.getAnimeId());
+        validateOwnedTags(userId, req.getTagIds());
 
         LambdaUpdateWrapper<Task> wrapper = new LambdaUpdateWrapper<Task>()
                 .eq(Task::getId, id).eq(Task::getUserId, userId);
@@ -118,7 +123,7 @@ public class TaskMutationService {
             }
         }
 
-        TaskDto.TaskResponse resp = queryService.enrichAnime(
+        TaskDto.TaskResponse resp = queryService.enrichAnime(userId,
                 TaskDto.TaskResponse.from(queryService.findOwned(userId, id)));
         queryService.attachTags(List.of(resp));
         sseService.push(userId, "task:updated", "{\"id\":" + resp.getId() + "}");
@@ -134,7 +139,7 @@ public class TaskMutationService {
         taskMapper.update(null, new LambdaUpdateWrapper<Task>()
                 .eq(Task::getId, id).eq(Task::getUserId, userId)
                 .set(Task::getDone, newDone));
-        TaskDto.TaskResponse resp = queryService.enrichAnime(
+        TaskDto.TaskResponse resp = queryService.enrichAnime(userId,
                 TaskDto.TaskResponse.from(queryService.findOwned(userId, id)));
         queryService.attachTags(List.of(resp));
         sseService.push(userId, "task:updated", "{\"id\":" + resp.getId() + "}");
@@ -165,7 +170,7 @@ public class TaskMutationService {
         }
         if (req.getSiteUrl() != null) wrapper.set(Anime::getSiteUrl, req.getSiteUrl());
         animeMapper.update(null, wrapper);
-        return queryService.enrichAnime(
+        return queryService.enrichAnime(userId,
                 TaskDto.TaskResponse.from(queryService.findOwned(userId, taskId)));
     }
 
@@ -204,7 +209,7 @@ public class TaskMutationService {
         Task task = taskMapper.selectByIdIgnoreLogic(id);
         if (task == null || !task.getUserId().equals(userId)) throw new NotFoundException("任务不存在");
         taskMapper.restoreById(id, userId);
-        TaskDto.TaskResponse resp = queryService.enrichAnime(
+        TaskDto.TaskResponse resp = queryService.enrichAnime(userId,
                 TaskDto.TaskResponse.from(queryService.findOwned(userId, id)));
         queryService.attachTags(List.of(resp));
         return resp;
@@ -231,7 +236,7 @@ public class TaskMutationService {
         List<Long> tagIds = queryService.tagMapper.selectTagIdsByTask(id);
         if (!tagIds.isEmpty()) queryService.tagMapper.insertTaskTags(copy.getId(), tagIds);
 
-        TaskDto.TaskResponse resp = queryService.enrichAnime(
+        TaskDto.TaskResponse resp = queryService.enrichAnime(userId,
                 TaskDto.TaskResponse.from(queryService.findOwned(userId, copy.getId())));
         queryService.attachTags(List.of(resp));
         return resp;
@@ -270,6 +275,7 @@ public class TaskMutationService {
                         .in(Task::getId, req.getTaskIds()).set(Task::getTaskDate, req.getNewDate()));
             }
             case "add-tag" -> {
+                if (req.getTagId() != null) validateOwnedTags(userId, List.of(req.getTagId()));
                 if (req.getTagId() == null)
                     throw new com.todo.exception.BusinessException("add-tag 需要传 tagId");
                 int count = 0;
@@ -285,10 +291,13 @@ public class TaskMutationService {
                 yield count;
             }
             case "remove-tag" -> {
+                if (req.getTagId() != null) validateOwnedTags(userId, List.of(req.getTagId()));
                 if (req.getTagId() == null)
                     throw new com.todo.exception.BusinessException("remove-tag 需要传 tagId");
                 int count = 0;
                 for (Long tid : req.getTaskIds()) {
+                    Task t = taskMapper.selectById(tid);
+                    if (t == null || !t.getUserId().equals(userId) || t.getDeleted() == 1) continue;
                     count += queryService.tagMapper.deleteTaskTagPair(tid, req.getTagId());
                 }
                 yield count;
@@ -333,6 +342,24 @@ public class TaskMutationService {
     }
 
     // ── private helpers ──────────────────────────────────────────────
+
+    private void validateOwnedAnime(Long userId, Long animeId) {
+        if (animeId == null) return;
+        long count = animeMapper.selectCount(new LambdaQueryWrapper<Anime>()
+                .eq(Anime::getId, animeId)
+                .eq(Anime::getUserId, userId)
+                .eq(Anime::getDeleted, 0));
+        if (count == 0) throw new NotFoundException("Anime not found");
+    }
+
+    private void validateOwnedTags(Long userId, List<Long> tagIds) {
+        if (tagIds == null || tagIds.isEmpty()) return;
+        List<Long> distinctIds = tagIds.stream().distinct().toList();
+        long count = queryService.tagMapper.selectCount(new LambdaQueryWrapper<Tag>()
+                .eq(Tag::getUserId, userId)
+                .in(Tag::getId, distinctIds));
+        if (count != distinctIds.size()) throw new NotFoundException("Tag not found");
+    }
 
     private static Integer calcIceCream(Integer duration) {
         if (duration == null || duration <= 0) return 0;

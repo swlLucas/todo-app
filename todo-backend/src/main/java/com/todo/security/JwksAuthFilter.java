@@ -29,10 +29,14 @@ import java.util.List;
 @Component
 public class JwksAuthFilter extends OncePerRequestFilter {
 
-    private final JwtDecoder jwtDecoder;
+    private static final java.util.Set<String> ALLOWED_ROLES = java.util.Set.of("user", "admin", "guest");
 
-    public JwksAuthFilter(JwtDecoder jwtDecoder) {
+    private final JwtDecoder jwtDecoder;
+    private final UserAccessGuard userAccessGuard;
+
+    public JwksAuthFilter(JwtDecoder jwtDecoder, UserAccessGuard userAccessGuard) {
         this.jwtDecoder = jwtDecoder;
+        this.userAccessGuard = userAccessGuard;
     }
 
     @Override
@@ -44,19 +48,28 @@ public class JwksAuthFilter extends OncePerRequestFilter {
             try {
                 Jwt jwt = jwtDecoder.decode(token);
                 Long uid = numberClaim(jwt, "uid");
+                if (!userAccessGuard.canAccess(uid)) {
+                    log.debug("RS256 token rejected for disabled or missing user: {}", uid);
+                    chain.doFilter(request, response);
+                    return;
+                }
                 String username = jwt.getClaimAsString("preferred_username");
                 if (username == null) username = jwt.getSubject();
                 List<String> roles = jwt.getClaimAsStringList("roles");
-                String primaryRole = (roles != null && !roles.isEmpty()) ? roles.get(0) : "user";
-
-                List<SimpleGrantedAuthority> authorities = new ArrayList<>();
-                authorities.add(new SimpleGrantedAuthority("ROLE_" + primaryRole.toUpperCase()));
+                List<String> safeRoles = new ArrayList<>();
                 if (roles != null) {
                     for (String r : roles) {
-                        if (!r.equalsIgnoreCase(primaryRole)) {
-                            authorities.add(new SimpleGrantedAuthority("ROLE_" + r.toUpperCase()));
+                        if (r != null && ALLOWED_ROLES.contains(r.toLowerCase()) && !safeRoles.contains(r.toLowerCase())) {
+                            safeRoles.add(r.toLowerCase());
                         }
                     }
+                }
+                if (safeRoles.isEmpty()) safeRoles.add("user");
+                String primaryRole = safeRoles.get(0);
+
+                List<SimpleGrantedAuthority> authorities = new ArrayList<>();
+                for (String r : safeRoles) {
+                    authorities.add(new SimpleGrantedAuthority("ROLE_" + r.toUpperCase()));
                 }
 
                 AuthUser principal = new AuthUser(uid, username, primaryRole);

@@ -42,6 +42,7 @@ class AuthServiceTest {
         ReflectionTestUtils.setField(authService, "registrationOpenDefault", true);
         ReflectionTestUtils.setField(authService, "inviteRequiredDefault", false);
         ReflectionTestUtils.setField(authService, "frontendBaseUrl", "https://todo.example.com/app/");
+        ReflectionTestUtils.setField(authService, "localPasswordEnabled", true);
         lenient().when(redis.opsForValue()).thenReturn(valueOps);
         lenient().when(jwtUtil.generateAccessToken(any(), any(), any())).thenReturn("access-token");
         lenient().when(jwtUtil.generateRefreshToken(any(), any())).thenReturn("refresh-token");

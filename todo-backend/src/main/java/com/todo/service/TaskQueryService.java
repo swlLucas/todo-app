@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.todo.dto.TagDto;
 import com.todo.dto.TaskDto;
 import com.todo.entity.Anime;
+import com.todo.entity.Tag;
 import com.todo.entity.Task;
 import com.todo.exception.NotFoundException;
 import com.todo.mapper.AnimeMapper;
@@ -31,6 +32,7 @@ public class TaskQueryService {
                                    LocalDate startDate, LocalDate endDate,
                                    String keyword, Long tagId,
                                    int page, int size) {
+        validateOwnedTag(userId, tagId);
         String doneStr = "active".equalsIgnoreCase(filter) ? "0"
                        : "done".equalsIgnoreCase(filter)   ? "1"
                        : null;
@@ -39,7 +41,7 @@ public class TaskQueryService {
         taskMapper.selectPageWithAttachments(pageParam, userId, doneStr, startDate, endDate, keyword, tagId);
 
         List<TaskDto.TaskResponse> items = pageParam.getRecords().stream()
-                .map(t -> enrichAnime(TaskDto.TaskResponse.from(t)))
+                .map(t -> enrichAnime(userId, TaskDto.TaskResponse.from(t)))
                 .toList();
         attachTags(items);
 
@@ -53,14 +55,14 @@ public class TaskQueryService {
     }
 
     public TaskDto.TaskResponse get(Long userId, Long id) {
-        TaskDto.TaskResponse resp = enrichAnime(TaskDto.TaskResponse.from(findOwned(userId, id)));
+        TaskDto.TaskResponse resp = enrichAnime(userId, TaskDto.TaskResponse.from(findOwned(userId, id)));
         attachTags(List.of(resp));
         return resp;
     }
 
     public List<TaskDto.TaskResponse> trash(Long userId) {
         List<TaskDto.TaskResponse> items = taskMapper.selectTrashWithAttachments(userId).stream()
-                .map(t -> enrichAnime(TaskDto.TaskResponse.from(t)))
+                .map(t -> enrichAnime(userId, TaskDto.TaskResponse.from(t)))
                 .toList();
         attachTags(items);
         return items;
@@ -96,18 +98,15 @@ public class TaskQueryService {
             return new TaskDto.SearchResult(List.of(), 0, query, 0.0);
         }
 
-        List<Task> all = taskMapper.selectByFullText(userId, query);
-        double maxRank = all.stream()
+        int offset = page * size;
+        List<Task> pageTasks = taskMapper.selectByFullText(userId, query, size, offset);
+        double maxRank = pageTasks.stream()
                 .mapToDouble(t -> t.getRank() != null ? t.getRank() : 0.0)
                 .max().orElse(0.0);
 
-        int offset = page * size;
-        int end = Math.min(offset + size, all.size());
-        List<Task> pageTasks = offset >= all.size() ? List.of() : all.subList(offset, end);
-
         List<TaskDto.TaskResponse> items = pageTasks.stream()
                 .distinct()
-                .map(t -> enrichAnime(TaskDto.TaskResponse.from(t)))
+                .map(t -> enrichAnime(userId, TaskDto.TaskResponse.from(t)))
                 .toList();
         attachTags(items);
 
@@ -132,9 +131,12 @@ public class TaskQueryService {
         }
     }
 
-    TaskDto.TaskResponse enrichAnime(TaskDto.TaskResponse resp) {
+    TaskDto.TaskResponse enrichAnime(Long userId, TaskDto.TaskResponse resp) {
         if (resp.getAnimeId() == null) return resp;
-        Anime anime = animeMapper.selectById(resp.getAnimeId());
+        Anime anime = animeMapper.selectOne(new LambdaQueryWrapper<Anime>()
+                .eq(Anime::getId, resp.getAnimeId())
+                .eq(Anime::getUserId, userId)
+                .eq(Anime::getDeleted, 0));
         if (anime != null && anime.getDeleted() == 0) {
             resp.setAnime(TaskDto.AnimeInfo.builder()
                     .id(anime.getId()).name(anime.getName())
@@ -143,6 +145,14 @@ public class TaskQueryService {
                     .status(anime.getStatus()).build());
         }
         return resp;
+    }
+
+    private void validateOwnedTag(Long userId, Long tagId) {
+        if (tagId == null) return;
+        long count = tagMapper.selectCount(new LambdaQueryWrapper<Tag>()
+                .eq(Tag::getId, tagId)
+                .eq(Tag::getUserId, userId));
+        if (count == 0) throw new NotFoundException("Tag not found");
     }
 
     Task findOwned(Long userId, Long id) {

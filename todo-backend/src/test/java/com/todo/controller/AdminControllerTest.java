@@ -5,6 +5,7 @@ import com.todo.config.SecurityConfig;
 import com.todo.dto.AuthDto;
 import com.todo.mapper.AnimeMapper;
 import com.todo.mapper.AuditLogMapper;
+import com.todo.mapper.FileObjectMapper;
 import com.todo.mapper.InviteCodeMapper;
 import com.todo.mapper.NotificationMapper;
 import com.todo.mapper.SubTaskMapper;
@@ -17,6 +18,7 @@ import com.todo.mapper.UserMapper;
 import com.todo.mapper.UserWechatBindingMapper;
 import com.todo.mapper.UserWechatSubscriptionMapper;
 import com.todo.security.JwtUtil;
+import com.todo.security.UserAccessGuard;
 import com.todo.service.AdminService;
 import com.todo.service.AuthService;
 import org.junit.jupiter.api.Test;
@@ -26,6 +28,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.MediaType;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -46,6 +49,8 @@ class AdminControllerTest {
     @MockitoBean AdminService adminService;
     @MockitoBean AuthService authService;
     @MockitoBean JwtUtil jwtUtil;
+    @MockitoBean UserAccessGuard userAccessGuard;
+    @MockitoBean JwtDecoder jwtDecoder;
     @MockitoBean StringRedisTemplate redis;
 
     // @MapperScan 会在 WebMvcTest 上下文中注册所有 Mapper，需逐一 mock 以提供 bean
@@ -57,6 +62,7 @@ class AdminControllerTest {
     @MockitoBean TagMapper tagMapper;
     @MockitoBean SubTaskMapper subTaskMapper;
     @MockitoBean AuditLogMapper auditLogMapper;
+    @MockitoBean FileObjectMapper fileObjectMapper;
     @MockitoBean InviteCodeMapper inviteCodeMapper;
     @MockitoBean NotificationMapper notificationMapper;
     @MockitoBean TaskTemplateMapper taskTemplateMapper;

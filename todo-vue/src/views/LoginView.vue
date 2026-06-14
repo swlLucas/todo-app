@@ -1,36 +1,27 @@
 <template>
   <div class="ln-root">
 
-    <!-- 环境装饰（不可交互） -->
-    <div class="corner corner-tl"></div>
-    <div class="corner corner-br"></div>
-    <div class="line-left"></div>
-    <div class="line-right"></div>
-    <svg class="dot-grid dot-grid-tr" viewBox="0 0 200 200" aria-hidden="true">
-      <defs><pattern id="dotsA" x="0" y="0" width="20" height="20" patternUnits="userSpaceOnUse">
-        <circle cx="1" cy="1" r="1" fill="var(--accent)"/>
-      </pattern></defs>
-      <rect width="200" height="200" fill="url(#dotsA)"/>
-    </svg>
-    <svg class="dot-grid dot-grid-bl" viewBox="0 0 200 200" aria-hidden="true">
-      <defs><pattern id="dotsB" x="0" y="0" width="20" height="20" patternUnits="userSpaceOnUse">
-        <circle cx="1" cy="1" r="1" fill="var(--accent)"/>
-      </pattern></defs>
-      <rect width="200" height="200" fill="url(#dotsB)"/>
-    </svg>
+    <canvas ref="starCanvas" class="ln-stars" aria-hidden="true"></canvas>
+    <div class="ln-nebula" aria-hidden="true"></div>
 
     <!-- 卡片 -->
     <div class="card" role="main">
 
-      <!-- Logo -->
+      <!-- Logo：轨道环 -->
       <div class="logo-area">
-        <div class="logo-mark"><div class="logo-inner"></div></div>
+        <div class="orbit" aria-hidden="true">
+          <span class="orbit-ring r1"><i></i></span>
+          <span class="orbit-ring r2"><i></i></span>
+          <span class="orbit-core"></span>
+        </div>
         <span class="logo-text">TASKS</span>
       </div>
 
+      <p class="eyebrow">5vvvl · digital cosmos</p>
+
       <!-- 标题 -->
       <h1 class="heading">
-        {{ mode === 'login' ? '欢迎' : '创建' }}<em>{{ mode === 'login' ? '回来' : '账户' }}</em>
+        {{ mode === 'login' ? '欢迎回来' : '创建账户' }}
       </h1>
       <p class="subheading">
         {{ mode === 'login' ? '请输入您的凭据以继续' : '填写以下信息完成注册' }}
@@ -188,7 +179,6 @@
           class="btn-submit"
           :class="{ loading }"
           :disabled="loading"
-          @click="onBtnClick"
         >
           <span class="btn-text">{{ mode === 'login' ? '登 录' : '注 册' }}</span>
           <span class="btn-spinner">
@@ -213,7 +203,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRouter, RouterLink, useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 
@@ -237,6 +227,73 @@ const password   = ref('')
 const inviteCode = ref('')
 
 const touched = ref({ username: false, email: false, password: false })
+
+// ── 星空背景 ─────────────────────────────────────────
+const starCanvas = ref<HTMLCanvasElement | null>(null)
+let stopStars: (() => void) | null = null
+
+function startStarfield(canvas: HTMLCanvasElement) {
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return () => {}
+  const dpr = Math.min(window.devicePixelRatio || 1, 2)
+  let w = 0, h = 0, raf = 0
+  const resize = () => {
+    w = window.innerWidth
+    h = window.innerHeight
+    canvas.width = w * dpr
+    canvas.height = h * dpr
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+  }
+  resize()
+  const colors = ['226, 236, 255', '226, 236, 255', '178, 204, 255', '255, 226, 186']
+  const stars = Array.from({ length: 160 }, () => {
+    const depth = [0.3, 0.6, 1][Math.floor(Math.random() * 3)]
+    return {
+      x: Math.random() * w,
+      y: Math.random() * h,
+      depth,
+      size: (0.35 + Math.random() * 0.9) * (0.5 + depth),
+      phase: Math.random() * Math.PI * 2,
+      speed: 0.5 + Math.random() * 1.3,
+      color: colors[Math.floor(Math.random() * colors.length)]
+    }
+  })
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  let t = Math.random() * 4000
+  const draw = () => {
+    ctx.clearRect(0, 0, w, h)
+    for (const s of stars) {
+      s.x += s.depth * 0.016
+      if (s.x > w + 3) s.x -= w + 6
+      const tw = reduced ? 0.8 : 0.55 + 0.45 * Math.sin(t * 0.02 * s.speed + s.phase)
+      const alpha = tw * (0.3 + 0.7 * s.depth)
+      if (s.size > 1.1) {
+        ctx.fillStyle = `rgba(${s.color}, ${alpha * 0.14})`
+        ctx.beginPath()
+        ctx.arc(s.x, s.y, s.size * 2.6, 0, Math.PI * 2)
+        ctx.fill()
+      }
+      ctx.fillStyle = `rgba(${s.color}, ${alpha})`
+      ctx.beginPath()
+      ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2)
+      ctx.fill()
+    }
+  }
+  const loop = () => { t++; draw(); raf = requestAnimationFrame(loop) }
+  if (reduced) { draw() } else { loop() }
+  const onResize = () => { resize(); if (reduced) draw() }
+  window.addEventListener('resize', onResize)
+  return () => {
+    cancelAnimationFrame(raf)
+    window.removeEventListener('resize', onResize)
+  }
+}
+
+watch(starCanvas, (el) => {
+  stopStars?.()
+  stopStars = el ? startStarfield(el) : null
+})
+onUnmounted(() => { stopStars?.(); stopStars = null })
 
 // ── 密码强度 ─────────────────────────────────────────
 const strengthLevel = computed(() => {
@@ -306,18 +363,6 @@ function submit() {
    .finally(() => { loading.value = false })
 }
 
-// 水波纹效果
-function onBtnClick(e: MouseEvent) {
-  const btn  = e.currentTarget as HTMLElement
-  const r    = document.createElement('span')
-  r.className = 'btn-ripple'
-  const rect = btn.getBoundingClientRect()
-  const size = Math.max(rect.width, rect.height)
-  r.style.cssText = `width:${size}px;height:${size}px;left:${e.clientX - rect.left - size / 2}px;top:${e.clientY - rect.top - size / 2}px`
-  btn.appendChild(r)
-  r.addEventListener('animationend', () => r.remove())
-}
-
 // ── 微信 OAuth ──────────────────────────────────────────
 function handleWechatLogin() {
   if (!wxAppId) {
@@ -345,25 +390,23 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-/* ── 变量 ─────────────────────────────────────── */
+/* ── 深空观测站 · 青 ─────────────────────────────── */
 .ln-root {
-  --black:    var(--bg);
-  --surface:  #ffffff;
-  --panel:    var(--surface-2);
-  --border:   var(--border);
-  --border2:  var(--border-h);
-  --gold:     var(--accent);
-  --gold2:    var(--accent-d);
-  --gold-dim: var(--accent-glow);
-  --text:     var(--ink);
-  --muted:    rgba(30,27,46,0.4);
-  --error:    #E05555;
-  --font-sans: var(--font-ui);
-  --font-serif: var(--font-head);
+  --ac:       #67e8f9;
+  --ac-deep:  #22d3ee;
+  --ac-soft:  rgba(103, 232, 249, 0.13);
+  --ac-line:  rgba(103, 232, 249, 0.45);
+  --txt:      #eef2ff;
+  --muted:    rgba(226, 232, 255, 0.45);
+  --faint:    rgba(226, 232, 255, 0.25);
+  --bd:       rgba(255, 255, 255, 0.08);
+  --bd2:      rgba(255, 255, 255, 0.14);
+  --error:    #f87171;
+  --font-sans: var(--font-ui, system-ui, sans-serif);
 
   min-height: 100vh;
-  background: var(--black);
-  color: var(--text);
+  background: radial-gradient(ellipse 90% 65% at 50% -12%, #131c38 0%, #080c1c 48%, #02030a 100%);
+  color: var(--txt);
   font-family: var(--font-sans);
   font-weight: 400;
   display: flex;
@@ -373,81 +416,46 @@ onMounted(async () => {
   overflow: hidden;
 }
 
-/* 环境光晕 */
-.ln-root::before {
-  content: '';
-  position: fixed; inset: 0;
+.ln-stars {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.ln-nebula {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
   background:
-    radial-gradient(ellipse 60% 50% at 20% 80%, var(--accent-glow) 0%, transparent 60%),
-    radial-gradient(ellipse 50% 60% at 80% 20%, rgba(99,102,241,0.04) 0%, transparent 60%);
-  pointer-events: none;
+    radial-gradient(ellipse 55% 45% at 16% 24%, rgba(74, 98, 192, 0.14) 0%, transparent 65%),
+    radial-gradient(ellipse 45% 40% at 86% 14%, rgba(56, 150, 200, 0.1) 0%, transparent 65%),
+    radial-gradient(ellipse 60% 45% at 55% 95%, rgba(38, 132, 168, 0.09) 0%, transparent 65%);
 }
-
-/* 噪点纹理 */
-.ln-root::after {
-  content: '';
-  position: fixed; inset: 0;
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
-  pointer-events: none;
-  opacity: 0.25;
-}
-
-/* ── 角落装饰 ─────────────────────────────────── */
-.corner {
-  position: fixed;
-  width: 100px; height: 100px;
-  pointer-events: none;
-  opacity: 0.15;
-  z-index: 0;
-}
-.corner-tl { top: 28px; left: 28px; border-top: 1px solid var(--gold); border-left: 1px solid var(--gold); }
-.corner-br { bottom: 28px; right: 28px; border-bottom: 1px solid var(--gold); border-right: 1px solid var(--gold); }
-
-.dot-grid {
-  position: fixed;
-  width: 180px; height: 180px;
-  pointer-events: none;
-  opacity: 0.08;
-  z-index: 0;
-}
-.dot-grid-tr { top: 20px; right: 20px; }
-.dot-grid-bl { bottom: 20px; left: 20px; }
-
-.line-left, .line-right {
-  position: fixed;
-  top: 50%; width: 1px; height: 180px;
-  transform: translateY(-50%);
-  background: linear-gradient(to bottom, transparent, var(--gold), transparent);
-  opacity: 0.12;
-  pointer-events: none;
-  z-index: 0;
-}
-.line-left  { left: 0; }
-.line-right { right: 0; }
 
 /* ── 卡片 ─────────────────────────────────────── */
 .card {
   position: relative;
   z-index: 1;
   width: 420px;
-  background: var(--glass-edge);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid var(--border2);
-  border-radius: var(--radius-lg, 16px);
-  padding: 52px 44px 44px;
-  box-shadow: var(--shadow-xl);
-  animation: fadeUp 0.65s cubic-bezier(0.22,1,0.36,1) both;
+  background: rgba(10, 14, 30, 0.66);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid var(--bd);
+  border-radius: 16px;
+  padding: 48px 44px 40px;
+  box-shadow: 0 32px 80px -24px rgba(0, 0, 0, 0.7);
+  animation: fadeUp 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-/* 顶部金线 */
 .card::before {
   content: '';
   position: absolute;
   top: 0; left: 36px; right: 36px;
   height: 1px;
-  background: linear-gradient(90deg, transparent, var(--gold), transparent);
-  opacity: 0.4;
+  background: linear-gradient(90deg, transparent, var(--ac-line), transparent);
+  opacity: 0.6;
 }
 
 @keyframes fadeUp {
@@ -455,60 +463,101 @@ onMounted(async () => {
   to   { opacity: 1; transform: translateY(0); }
 }
 
-/* ── Logo ─────────────────────────────────────── */
+/* ── Logo：轨道环 ─────────────────────────────── */
 .logo-area {
   display: flex;
   align-items: center;
-  gap: 12px;
-  margin-bottom: 36px;
+  gap: 14px;
+  margin-bottom: 28px;
 }
 
-.logo-mark {
-  width: 34px; height: 34px;
-  border: 1px solid var(--gold);
-  display: flex; align-items: center; justify-content: center;
+.orbit {
   position: relative;
+  width: 42px;
+  height: 42px;
   flex-shrink: 0;
 }
-.logo-mark::after {
-  content: '';
+.orbit-ring {
   position: absolute;
-  width: 16px; height: 16px;
-  border: 1px solid var(--gold-dim);
-  transform: rotate(45deg);
+  inset: 0;
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-radius: 50%;
+  animation: orbit-spin 16s linear infinite;
 }
-.logo-inner {
-  width: 8px; height: 8px;
-  background: var(--gold);
-  transform: rotate(45deg);
+.orbit-ring i {
+  position: absolute;
+  top: -2.5px;
+  left: 50%;
+  width: 5px;
+  height: 5px;
+  margin-left: -2.5px;
+  border-radius: 50%;
+  background: var(--ac);
+  box-shadow: 0 0 8px 2px rgba(103, 232, 249, 0.7);
 }
+.orbit-ring.r2 {
+  inset: 8px;
+  border-style: dashed;
+  border-color: rgba(255, 255, 255, 0.18);
+  animation: orbit-spin-rev 26s linear infinite;
+}
+.orbit-ring.r2 i {
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+  top: auto;
+  bottom: -2px;
+  background: #c4a0ff;
+  box-shadow: 0 0 6px 2px rgba(196, 160, 255, 0.6);
+}
+.orbit-core {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #e0f2fe;
+  box-shadow: 0 0 14px 4px rgba(140, 190, 255, 0.5);
+  animation: core-pulse 3.5s ease-in-out infinite;
+}
+@keyframes orbit-spin     { to { transform: rotate(360deg); } }
+@keyframes orbit-spin-rev { to { transform: rotate(-360deg); } }
+@keyframes core-pulse     { 0%, 100% { opacity: 0.7; } 50% { opacity: 1; } }
+
 .logo-text {
-  font-family: var(--font-serif);
-  font-size: 17px;
-  letter-spacing: 0.2em;
-  font-weight: 400;
-  color: var(--text);
+  font-size: 16px;
+  letter-spacing: 0.3em;
+  font-weight: 500;
+  color: var(--txt);
   text-transform: uppercase;
+}
+
+.eyebrow {
+  margin: 0 0 14px;
+  font-size: 10px;
+  letter-spacing: 0.5em;
+  text-transform: uppercase;
+  color: rgba(125, 211, 252, 0.45);
 }
 
 /* ── 标题 ─────────────────────────────────────── */
 .heading {
-  font-family: var(--font-serif);
-  font-size: 34px;
-  font-weight: 300;
-  line-height: 1.1;
-  margin-bottom: 8px;
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1.15;
   letter-spacing: -0.01em;
-}
-.heading em {
-  font-style: italic;
-  color: var(--gold2);
+  margin-bottom: 8px;
+  background: linear-gradient(to bottom, #ffffff, #e0f2fe 55%, rgba(125, 211, 252, 0.75));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 .subheading {
   font-size: 13px;
   color: var(--muted);
   letter-spacing: 0.02em;
-  margin-bottom: 28px;
+  margin-bottom: 26px;
 }
 
 /* ── 错误提示 ─────────────────────────────────── */
@@ -517,9 +566,10 @@ onMounted(async () => {
   align-items: flex-start;
   gap: 8px;
   padding: 10px 14px;
-  background: rgba(224,85,85,0.1);
-  border: 1px solid rgba(224,85,85,0.35);
-  color: #f08080;
+  background: rgba(248, 113, 113, 0.08);
+  border: 1px solid rgba(248, 113, 113, 0.3);
+  border-radius: 10px;
+  color: #fca5a5;
   font-size: 12px;
   letter-spacing: 0.02em;
   margin-bottom: 20px;
@@ -532,33 +582,33 @@ onMounted(async () => {
 .tabs {
   display: flex;
   gap: 0;
-  margin-bottom: 28px;
-  border-bottom: 1px solid var(--border2);
+  margin-bottom: 26px;
+  border-bottom: 1px solid var(--bd);
 }
 .tab {
   flex: 1;
   background: none;
   border: none;
-  border-bottom: 2px solid transparent;
+  border-bottom: 1px solid transparent;
   margin-bottom: -1px;
   padding: 8px 0 10px;
   font-family: var(--font-sans);
   font-size: 12px;
-  font-weight: 400;
-  letter-spacing: 0.1em;
+  font-weight: 500;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--muted);
   cursor: pointer;
   transition: color 0.2s, border-color 0.2s;
 }
-.tab:hover { color: var(--text); }
+.tab:hover { color: var(--txt); }
 .tab.active {
-  color: var(--gold);
-  border-bottom-color: var(--gold);
+  color: var(--ac);
+  border-bottom-color: var(--ac);
 }
 
 /* ── 表单字段 ─────────────────────────────────── */
-.field { margin-bottom: 20px; }
+.field { margin-bottom: 18px; }
 
 .field label {
   display: block;
@@ -569,26 +619,27 @@ onMounted(async () => {
   margin-bottom: 8px;
   transition: color 0.2s;
 }
-.field.focused label { color: var(--gold); }
+.field.focused label { color: var(--ac); }
 
 .field input {
   width: 100%;
-  background: var(--surface);
-  border: 1px solid var(--border2);
-  border-radius: 0;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--bd2);
+  border-radius: 10px;
   padding: 12px 14px;
   font-family: var(--font-sans);
   font-size: 14px;
   font-weight: 300;
-  color: var(--text);
+  color: var(--txt);
   outline: none;
-  transition: border-color 0.2s, background 0.2s;
+  transition: border-color 0.2s, background 0.2s, box-shadow 0.2s;
   -webkit-appearance: none;
 }
-.field input::placeholder { color: rgba(30,27,46,0.25); }
+.field input::placeholder { color: var(--faint); }
 .field input:focus {
-  border-color: var(--gold);
-  background: var(--gold-dim);
+  border-color: var(--ac-line);
+  background: var(--ac-soft);
+  box-shadow: 0 0 0 3px rgba(103, 232, 249, 0.08);
 }
 .field input.input-err { border-color: var(--error); }
 
@@ -607,7 +658,7 @@ onMounted(async () => {
   letter-spacing: 0.04em;
   transition: color 0.2s;
 }
-.forgot:hover { color: var(--gold); }
+.forgot:hover { color: var(--ac); }
 
 /* 密码框 */
 .pwd-wrap {
@@ -615,22 +666,23 @@ onMounted(async () => {
 }
 .pwd-input {
   width: 100%;
-  background: var(--surface);
-  border: 1px solid var(--border2);
-  border-radius: 0;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--bd2);
+  border-radius: 10px;
   padding: 12px 40px 12px 14px;
   font-family: var(--font-sans);
   font-size: 14px;
   font-weight: 300;
-  color: var(--text);
+  color: var(--txt);
   outline: none;
-  transition: border-color 0.2s, background 0.2s;
+  transition: border-color 0.2s, background 0.2s, box-shadow 0.2s;
   -webkit-appearance: none;
 }
-.pwd-input::placeholder { color: rgba(30,27,46,0.25); }
+.pwd-input::placeholder { color: var(--faint); }
 .pwd-input:focus {
-  border-color: var(--gold);
-  background: var(--gold-dim);
+  border-color: var(--ac-line);
+  background: var(--ac-soft);
+  box-shadow: 0 0 0 3px rgba(103, 232, 249, 0.08);
 }
 .pwd-wrap.input-err .pwd-input { border-color: var(--error); }
 
@@ -646,7 +698,7 @@ onMounted(async () => {
   align-items: center;
   user-select: none;
 }
-.eye-toggle:hover { color: var(--gold); }
+.eye-toggle:hover { color: var(--ac); }
 
 .field-err {
   margin: 5px 0 0;
@@ -665,17 +717,18 @@ onMounted(async () => {
 .strength-bars { display: flex; gap: 4px; }
 .bar {
   width: 34px; height: 2px;
-  background: var(--border2);
+  border-radius: 1px;
+  background: var(--bd2);
   transition: background 0.2s;
 }
 .bar-red    { background: var(--error); }
-.bar-orange { background: #d29922; }
-.bar-yellow { background: #e3b341; }
-.bar-green  { background: var(--gold); }
+.bar-orange { background: #fbbf24; }
+.bar-yellow { background: #fde047; }
+.bar-green  { background: var(--ac); }
 .strength-text-red    { font-size: 11px; color: var(--error); }
-.strength-text-orange { font-size: 11px; color: #d29922; }
-.strength-text-yellow { font-size: 11px; color: #e3b341; }
-.strength-text-green  { font-size: 11px; color: var(--gold); }
+.strength-text-orange { font-size: 11px; color: #fbbf24; }
+.strength-text-yellow { font-size: 11px; color: #fde047; }
+.strength-text-green  { font-size: 11px; color: var(--ac); }
 
 /* 字段滑入动画 */
 .field-slide-enter-active, .field-slide-leave-active {
@@ -693,23 +746,26 @@ onMounted(async () => {
 .btn-submit {
   width: 100%;
   padding: 14px;
-  background: var(--gold);
+  background: linear-gradient(135deg, var(--ac-deep), #3b82f6);
   border: none;
-  border-radius: 0;
+  border-radius: 10px;
   font-family: var(--font-sans);
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 600;
   letter-spacing: 0.2em;
   text-transform: uppercase;
-  color: #fff;
+  color: #03121d;
   cursor: pointer;
-  transition: background 0.2s, opacity 0.2s, transform 0.1s;
+  transition: box-shadow 0.25s, filter 0.2s, transform 0.1s;
   position: relative;
   overflow: hidden;
   margin-top: 4px;
 }
-.btn-submit:hover:not(:disabled) { background: var(--gold2); }
-.btn-submit:active:not(:disabled) { transform: scale(0.99); opacity: 0.9; }
+.btn-submit:hover:not(:disabled) {
+  filter: brightness(1.08);
+  box-shadow: 0 8px 28px -6px rgba(34, 211, 238, 0.45);
+}
+.btn-submit:active:not(:disabled) { transform: scale(0.99); }
 .btn-submit:disabled { opacity: 0.7; cursor: not-allowed; }
 
 .btn-spinner {
@@ -725,38 +781,27 @@ onMounted(async () => {
 
 .spinner-ring {
   width: 18px; height: 18px;
-  border: 2px solid rgba(0,0,0,0.2);
-  border-top-color: #fff;
+  border: 2px solid rgba(3, 18, 29, 0.25);
+  border-top-color: #03121d;
   border-radius: 50%;
   animation: spin 0.7s linear infinite;
 }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-/* 水波纹 */
-:deep(.btn-ripple) {
-  position: absolute;
-  border-radius: 50%;
-  background: rgba(255,255,255,0.25);
-  transform: scale(0);
-  animation: ripple 0.5s linear;
-  pointer-events: none;
-}
-@keyframes ripple { to { transform: scale(4); opacity: 0; } }
-
 /* ── 卡片底部 ─────────────────────────────────── */
 .card-footer {
-  margin-top: 28px;
+  margin-top: 26px;
   text-align: center;
   font-size: 12px;
   color: var(--muted);
 }
 .card-footer a {
-  color: var(--gold);
+  color: var(--ac);
   text-decoration: none;
   margin-left: 4px;
   transition: color 0.2s;
 }
-.card-footer a:hover { color: var(--gold2); }
+.card-footer a:hover { color: #a5f3fc; }
 
 /* ── 微信登录 ─────────────────────────────────── */
 .wx-section { margin-bottom: 24px; }
@@ -766,7 +811,7 @@ onMounted(async () => {
   padding: 12px;
   background: #07C160;
   border: none;
-  border-radius: 0;
+  border-radius: 10px;
   font-family: var(--font-sans);
   font-size: 13px;
   font-weight: 400;
@@ -807,7 +852,7 @@ onMounted(async () => {
   content: '';
   flex: 1;
   height: 1px;
-  background: var(--border2);
+  background: var(--bd);
 }
 .wx-divider span {
   font-size: 11px;
@@ -825,6 +870,5 @@ onMounted(async () => {
 /* ── 响应式 ───────────────────────────────────── */
 @media (max-width: 480px) {
   .card { width: 100%; padding: 40px 24px 32px; margin: 16px; }
-  .corner, .line-left, .line-right { display: none; }
 }
 </style>

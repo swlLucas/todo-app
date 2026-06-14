@@ -1,5 +1,5 @@
 import { onUnmounted } from 'vue'
-import { getTokens } from '@/api/http'
+import { getTokens, request } from '@/api/http'
 import { useTaskStore } from '@/stores/task'
 import { useAnimeStore } from '@/stores/anime'
 import { useNotificationStore } from '@/stores/notification'
@@ -10,6 +10,7 @@ const RECONNECT_DELAY = 5000
 let globalEs: EventSource | null = null
 let reconnectTimer: ReturnType<typeof setTimeout> | null = null
 let active = false
+let connecting = false
 
 function clearReconnect() {
   if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null }
@@ -21,13 +22,25 @@ function disconnect() {
   active = false
 }
 
-function connect() {
+async function connect() {
   const tokens = getTokens()
   if (!tokens?.accessToken) return
   if (globalEs && globalEs.readyState !== EventSource.CLOSED) return
+  if (connecting) return
 
   active = true
-  const url = `${BASE}/sse/stream?token=${encodeURIComponent(tokens.accessToken)}`
+  connecting = true
+  let ticket: string
+  try {
+    ticket = (await request<{ ticket: string }>('/sse/ticket')).ticket
+  } catch {
+    connecting = false
+    return
+  }
+  connecting = false
+  if (!active) return
+
+  const url = `${BASE}/sse/stream?ticket=${encodeURIComponent(ticket)}`
   const es = new EventSource(url)
   globalEs = es
 

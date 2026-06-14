@@ -61,6 +61,9 @@ public class AuthService {
     @Value("${app.mail.enabled:false}")
     private boolean mailEnabled;
 
+    @Value("${app.auth.local-password-enabled:true}")
+    private boolean localPasswordEnabled;
+
     /** 注册是否开放（优先读 Redis，不存在则用配置默认值） */
     public boolean isRegistrationOpen() {
         String v = redis.opsForValue().get(REG_OPEN_REDIS_KEY);
@@ -82,6 +85,7 @@ public class AuthService {
 
     @Transactional
     public AuthDto.TokenResponse register(AuthDto.RegisterRequest req) {
+        requireLocalPasswordEnabled();
         if (!isRegistrationOpen()) {
             throw new BusinessException("注册已关闭，请联系管理员");
         }
@@ -117,6 +121,7 @@ public class AuthService {
     }
 
     public AuthDto.TokenResponse login(AuthDto.LoginRequest req) {
+        requireLocalPasswordEnabled();
         User user = userMapper.selectOne(new LambdaQueryWrapper<User>()
                 .eq(User::getUsername, req.getUsername())
                 .or()
@@ -136,6 +141,7 @@ public class AuthService {
     }
 
     public AuthDto.TokenResponse refresh(String refreshToken) {
+        requireLocalPasswordEnabled();
         if (!jwtUtil.isValid(refreshToken)) throw new UnauthorizedException("refresh token 无效");
         if (!"refresh".equals(jwtUtil.getType(refreshToken))) throw new UnauthorizedException("不是 refresh token");
 
@@ -173,6 +179,7 @@ public class AuthService {
      * 返回重置链接（开发环境可直接使用，生产环境应改为邮件发送）
      */
     public AuthDto.ForgotPasswordResponse forgotPassword(AuthDto.ForgotPasswordRequest req) {
+        requireLocalPasswordEnabled();
         User user = userMapper.selectOne(
                 new LambdaQueryWrapper<User>().eq(User::getEmail, req.getEmail()));
         if (user == null) {
@@ -207,6 +214,7 @@ public class AuthService {
      */
     @Transactional
     public void resetPassword(AuthDto.ResetPasswordRequest req) {
+        requireLocalPasswordEnabled();
         String key = RESET_TOKEN_KEY + req.getToken();
         String userIdStr = redis.opsForValue().get(key);
         if (userIdStr == null) {
@@ -242,6 +250,7 @@ public class AuthService {
 
     @Transactional
     public void changePassword(Long userId, AuthDto.ChangePasswordRequest req) {
+        requireLocalPasswordEnabled();
         User user = userMapper.selectById(userId);
         if (user == null) throw new NotFoundException("用户不存在");
         if (!passwordEncoder.matches(req.getOldPassword(), user.getPassword())) {
@@ -445,5 +454,11 @@ public class AuthService {
         redis.opsForValue().set(REFRESH_KEY + user.getId(), refresh, 7, TimeUnit.DAYS);
         AuthDto.UserInfo info = new AuthDto.UserInfo(user.getId(), user.getUsername(), user.getEmail(), user.getAvatarUrl(), role);
         return new AuthDto.TokenResponse(access, refresh, jwtUtil.getAccessTokenExpireSeconds(), info);
+    }
+
+    private void requireLocalPasswordEnabled() {
+        if (!localPasswordEnabled) {
+            throw new BusinessException(403, "Local password authentication is disabled");
+        }
     }
 }

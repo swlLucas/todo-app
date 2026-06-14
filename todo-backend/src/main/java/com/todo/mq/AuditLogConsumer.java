@@ -5,6 +5,7 @@ import com.todo.entity.AuditLog;
 import com.todo.mapper.AuditLogMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.amqp.AmqpRejectAndDontRequeueException;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.stereotype.Component;
 
@@ -30,6 +31,7 @@ public class AuditLogConsumer {
             auditLogMapper.insert(entry);
         } catch (Exception e) {
             log.error("audit log insert failed: {}", msg, e);
+            throw new AmqpRejectAndDontRequeueException("audit log insert failed", e);
         }
     }
 }

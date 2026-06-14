@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.todo.dto.TaskDto;
 import com.todo.entity.Anime;
 import com.todo.entity.Task;
+import com.todo.entity.Tag;
 import com.todo.exception.BusinessException;
 import com.todo.exception.NotFoundException;
 import com.todo.mapper.AnimeMapper;
@@ -72,6 +73,9 @@ class TaskMutationServiceTest {
         assistant = new MapperBuilderAssistant(config, "");
         assistant.setCurrentNamespace(Anime.class.getName());
         TableInfoHelper.initTableInfo(assistant, Anime.class);
+        assistant = new MapperBuilderAssistant(config, "");
+        assistant.setCurrentNamespace(Tag.class.getName());
+        TableInfoHelper.initTableInfo(assistant, Tag.class);
     }
 
     @BeforeEach
@@ -123,6 +127,7 @@ class TaskMutationServiceTest {
         req.setCalories(200);
         req.setDuration(45);
         req.setTagIds(List.of(1L, 2L));
+        when(tagMapper.selectCount(any())).thenReturn(2L);
 
         doAnswer(inv -> {
             ((Task) inv.getArgument(0)).setId(10L);
@@ -137,6 +142,32 @@ class TaskMutationServiceTest {
         verify(sseService).push(eq(USER_ID), eq("task:created"), anyString());
         verify(auditService).log(eq(USER_ID), eq("testuser"), eq("TASK_CREATE"),
                 eq("task"), eq(10L), eq("新任务"), any());
+    }
+
+    @Test
+    void create_withForeignTag_throws() {
+        TaskDto.CreateRequest req = new TaskDto.CreateRequest();
+        req.setText("foreign tag");
+        req.setTagIds(List.of(999L));
+        when(tagMapper.selectCount(any())).thenReturn(0L);
+
+        assertThatThrownBy(() -> mutationService.create(USER_ID, req))
+                .isInstanceOf(NotFoundException.class)
+                .hasMessageContaining("Tag not found");
+        verify(taskMapper, never()).insert(any(Task.class));
+    }
+
+    @Test
+    void create_withForeignAnime_throws() {
+        TaskDto.CreateRequest req = new TaskDto.CreateRequest();
+        req.setText("foreign anime");
+        req.setAnimeId(999L);
+        when(animeMapper.selectCount(any())).thenReturn(0L);
+
+        assertThatThrownBy(() -> mutationService.create(USER_ID, req))
+                .isInstanceOf(NotFoundException.class)
+                .hasMessageContaining("Anime not found");
+        verify(taskMapper, never()).insert(any(Task.class));
     }
 
     @Test
@@ -244,6 +275,7 @@ class TaskMutationServiceTest {
 
         TaskDto.UpdateRequest req = new TaskDto.UpdateRequest();
         req.setTagIds(List.of(10L));
+        when(tagMapper.selectCount(any())).thenReturn(1L);
 
         mutationService.update(USER_ID, TASK_ID, req);
 
@@ -509,6 +541,7 @@ class TaskMutationServiceTest {
         req.setAction("add-tag");
         req.setTagId(5L);
 
+        when(tagMapper.selectCount(any())).thenReturn(1L);
         when(taskMapper.selectById(1L)).thenReturn(task());
         when(tagMapper.selectTagIdsByTask(1L)).thenReturn(List.of(1L));
         when(tagMapper.insertTaskTags(1L, List.of(5L))).thenReturn(1);
@@ -526,6 +559,7 @@ class TaskMutationServiceTest {
         req.setAction("add-tag");
         req.setTagId(5L);
 
+        when(tagMapper.selectCount(any())).thenReturn(1L);
         when(taskMapper.selectById(1L)).thenReturn(task());
         when(tagMapper.selectTagIdsByTask(1L)).thenReturn(List.of(5L));
 
@@ -547,20 +581,25 @@ class TaskMutationServiceTest {
     }
 
     @Test
-    void bulkAction_removeTag_deletesPair() {
+    void bulkAction_removeTag_skipsForeignTasks() {
         TaskDto.BulkActionRequest req = new TaskDto.BulkActionRequest();
         req.setTaskIds(List.of(1L, 2L));
         req.setAction("remove-tag");
         req.setTagId(5L);
 
+        when(tagMapper.selectCount(any())).thenReturn(1L);
+        when(taskMapper.selectById(1L)).thenReturn(task());
+        Task secondTask = task();
+        secondTask.setId(2L);
+        secondTask.setUserId(999L);
+        when(taskMapper.selectById(2L)).thenReturn(secondTask);
         when(tagMapper.deleteTaskTagPair(1L, 5L)).thenReturn(1);
-        when(tagMapper.deleteTaskTagPair(2L, 5L)).thenReturn(1);
 
         int result = mutationService.bulkAction(USER_ID, req);
 
-        assertThat(result).isEqualTo(2);
+        assertThat(result).isEqualTo(1);
         verify(tagMapper).deleteTaskTagPair(1L, 5L);
-        verify(tagMapper).deleteTaskTagPair(2L, 5L);
+        verify(tagMapper, never()).deleteTaskTagPair(2L, 5L);
     }
 
     @Test

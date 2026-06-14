@@ -1,69 +1,88 @@
 #!/bin/bash
 set -e
 
-echo "===== Todo App 部署脚本 ====="
+echo "===== Todo App deploy ====="
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 cd "$SCRIPT_DIR"
 
 BACKUP_DIR="$SCRIPT_DIR/backups/postgres"
 BACKUP_TS="$(date +%Y%m%d_%H%M%S)"
 BACKUP_FILE="todo_db_${BACKUP_TS}.backup"
+SNAPSHOT_FILE="todo_db_${BACKUP_TS}_snapshot.txt"
 POSTGRES_CONTAINER="todo-postgres"
 POSTGRES_DB="todo_db"
 POSTGRES_USER="${DB_USERNAME:-postgres}"
 
-# 显示版本信息
-if git rev-parse --git-dir > /dev/null 2>&1; then
+if git rev-parse --git-dir >/dev/null 2>&1; then
   VERSION=$(git describe --tags --abbrev=0 2>/dev/null || echo "no tags")
-  echo "当前版本: $VERSION"
+  echo "Current version: $VERSION"
   echo ""
 fi
 
-# 检查构建产物是否存在
 shopt -s nullglob
 backend_jars=(todo-backend/target/todo-backend-*.jar)
 shopt -u nullglob
 if [ ${#backend_jars[@]} -eq 0 ]; then
-  echo "✗ 未找到后端 jar，请先在本地执行："
-  echo "    cd todo-backend && mvn clean package -DskipTests"
+  echo "Backend jar not found. Build it first:"
+  echo "  cd todo-backend && mvn clean package -DskipTests"
   exit 1
 fi
 
 if [ ! -d todo-vue/dist ]; then
-  echo "✗ 未找到前端 dist，请先在本地执行："
-  echo "    cd todo-vue && npm run build"
+  echo "Frontend dist not found. Build it first:"
+  echo "  cd todo-vue && npm run build"
   exit 1
 fi
 
-echo "[1/4] 备份生产数据库..."
+echo "[1/4] Backing up production database..."
 if ! docker ps --format '{{.Names}}' | grep -qx "$POSTGRES_CONTAINER"; then
-  echo "✗ 未找到正在运行的 $POSTGRES_CONTAINER，拒绝部署以避免无备份上线"
-  echo "  请先确认线上 PostgreSQL 状态，或手动完成数据库备份后再部署。"
+  echo "$POSTGRES_CONTAINER is not running. Deployment is refused because no production backup can be made."
   exit 1
 fi
+
 mkdir -p "$BACKUP_DIR"
+{
+  echo "snapshot_at=$(date -Iseconds)"
+  docker exec "$POSTGRES_CONTAINER" psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "SELECT 'users=' || count(*) || ', max_created_at=' || COALESCE(max(created_at)::text, 'null') FROM users;"
+  docker exec "$POSTGRES_CONTAINER" psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "SELECT 'tasks=' || count(*) || ', max_created_at=' || COALESCE(max(created_at)::text, 'null') FROM tasks;"
+  docker exec "$POSTGRES_CONTAINER" psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "SELECT 'audit_logs=' || count(*) || ', max_created_at=' || COALESCE(max(created_at)::text, 'null') FROM audit_logs;"
+} > "$BACKUP_DIR/$SNAPSHOT_FILE"
+cat "$BACKUP_DIR/$SNAPSHOT_FILE"
+
 docker exec "$POSTGRES_CONTAINER" pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -F c -f "/tmp/$BACKUP_FILE"
 docker cp "$POSTGRES_CONTAINER:/tmp/$BACKUP_FILE" "$BACKUP_DIR/$BACKUP_FILE"
+if [ ! -s "$BACKUP_DIR/$BACKUP_FILE" ]; then
+  echo "Database backup file is empty: $BACKUP_DIR/$BACKUP_FILE"
+  exit 1
+fi
+if command -v pg_restore >/dev/null 2>&1; then
+  pg_restore --list "$BACKUP_DIR/$BACKUP_FILE" >/dev/null
+else
+  docker cp "$BACKUP_DIR/$BACKUP_FILE" "$POSTGRES_CONTAINER:/tmp/verify_$BACKUP_FILE"
+  docker exec "$POSTGRES_CONTAINER" pg_restore --list "/tmp/verify_$BACKUP_FILE" >/dev/null
+  docker exec "$POSTGRES_CONTAINER" rm -f "/tmp/verify_$BACKUP_FILE"
+fi
 docker exec "$POSTGRES_CONTAINER" rm -f "/tmp/$BACKUP_FILE"
-echo "✓ 数据库备份完成: $BACKUP_DIR/$BACKUP_FILE"
+echo "Database backup completed: $BACKUP_DIR/$BACKUP_FILE"
+echo "Production snapshot saved: $BACKUP_DIR/$SNAPSHOT_FILE"
 
-echo "[2/4] 构建后端镜像..."
+echo "[2/4] Building backend image..."
 docker build -t todo-backend:latest ./todo-backend
-echo "✓ 后端镜像构建完成"
+echo "Backend image built"
 
-echo "[3/4] 构建前端镜像..."
+echo "[3/4] Building frontend image..."
 docker build -t todo-frontend:latest ./todo-vue
-echo "✓ 前端镜像构建完成"
+echo "Frontend image built"
 
-echo "[4/4] 启动所有服务..."
+echo "[4/4] Starting services..."
 docker compose down --remove-orphans 2>/dev/null || true
 docker compose up -d
-echo "✓ 服务启动完成"
+echo "Services started"
 
 echo ""
-echo "===== 部署完成 ====="
-echo "访问地址: http://115.190.233.2:3000"
+echo "===== Deployment completed ====="
+echo "URL: https://todo.5vvvl.top"
 echo ""
-echo "查看日志:  docker compose logs -f"
-echo "查看状态:  docker compose ps"
-echo "停止服务:  docker compose down"
+echo "Logs:    docker compose logs -f"
+echo "Status:  docker compose ps"
+echo "Stop:    docker compose down"

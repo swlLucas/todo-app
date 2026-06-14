@@ -5,7 +5,9 @@ import com.todo.config.SecurityConfig;
 import com.todo.mapper.*;
 import com.todo.security.AuthUser;
 import com.todo.security.JwtUtil;
+import com.todo.security.UserAccessGuard;
 import com.todo.service.FileStorageService;
+import com.todo.service.RateLimitService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -37,7 +39,9 @@ class FileControllerTest {
     @Autowired ObjectMapper objectMapper;
 
     @MockitoBean FileStorageService fileStorageService;
+    @MockitoBean RateLimitService rateLimitService;
     @MockitoBean JwtUtil jwtUtil;
+    @MockitoBean UserAccessGuard userAccessGuard;
     @MockitoBean JwtDecoder jwtDecoder;
     @MockitoBean StringRedisTemplate redis;
 
@@ -49,6 +53,7 @@ class FileControllerTest {
     @MockitoBean TagMapper tagMapper;
     @MockitoBean SubTaskMapper subTaskMapper;
     @MockitoBean AuditLogMapper auditLogMapper;
+    @MockitoBean FileObjectMapper fileObjectMapper;
     @MockitoBean InviteCodeMapper inviteCodeMapper;
     @MockitoBean NotificationMapper notificationMapper;
     @MockitoBean TaskTemplateMapper taskTemplateMapper;
@@ -60,11 +65,12 @@ class FileControllerTest {
     void upload_validFile_returnsStoredFile() throws Exception {
         MockMultipartFile file = new MockMultipartFile(
                 "file", "photo.jpg", "image/jpeg", new byte[1024]);
-        when(fileStorageService.store(any()))
+        when(fileStorageService.store(anyLong(), any()))
                 .thenReturn(new FileStorageService.StoredFile(
                         "https://oss.example.com/photo.jpg", "photo.jpg", 1024L));
 
-        mockMvc.perform(multipart("/files/upload").file(file))
+        mockMvc.perform(multipart("/files/upload").file(file)
+                        .with(authentication(authUser())))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.url").value("https://oss.example.com/photo.jpg"))
                 .andExpect(jsonPath("$.data.filename").value("photo.jpg"));
@@ -85,12 +91,13 @@ class FileControllerTest {
         MockMultipartFile f2 = new MockMultipartFile(
                 "files", "b.png", "image/png", new byte[200]);
 
-        when(fileStorageService.storeAll(anyList()))
+        when(fileStorageService.storeAll(anyLong(), anyList()))
                 .thenReturn(List.of(
                         new FileStorageService.StoredFile("https://oss.example.com/a.jpg", "a.jpg", 100L),
                         new FileStorageService.StoredFile("https://oss.example.com/b.png", "b.png", 200L)));
 
-        mockMvc.perform(multipart("/files/upload-batch").file(f1).file(f2))
+        mockMvc.perform(multipart("/files/upload-batch").file(f1).file(f2)
+                        .with(authentication(authUser())))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.length()").value(2))
                 .andExpect(jsonPath("$.data[0].filename").value("a.jpg"))
@@ -100,8 +107,8 @@ class FileControllerTest {
     @Test
     @WithMockUser(roles = "USER")
     void presign_validUrl_returnsPresignedUrl() throws Exception {
-        when(taskImageMapper.countOwnedActiveByUrl("https://oss.example.com/photo.jpg", 100L))
-                .thenReturn(1);
+        when(fileStorageService.extractObjectKey("https://oss.example.com/photo.jpg")).thenReturn("photo.jpg");
+        when(fileObjectMapper.selectCount(any())).thenReturn(1L);
         when(fileStorageService.generatePresignedUrl("https://oss.example.com/photo.jpg"))
                 .thenReturn("https://oss.example.com/photo.jpg?signature=abc");
 
@@ -116,10 +123,8 @@ class FileControllerTest {
     @Test
     @WithMockUser(roles = "USER")
     void presign_unownedUrl_returns403() throws Exception {
-        when(taskImageMapper.countOwnedActiveByUrl("https://oss.example.com/photo.jpg", 100L))
-                .thenReturn(0);
-        when(userMapper.selectCount(any())).thenReturn(0L);
-        when(animeMapper.selectCount(any())).thenReturn(0L);
+        when(fileStorageService.extractObjectKey("https://oss.example.com/photo.jpg")).thenReturn("photo.jpg");
+        when(fileObjectMapper.selectCount(any())).thenReturn(0L);
 
         mockMvc.perform(post("/files/presign")
                         .with(authentication(authUser()))

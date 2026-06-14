@@ -48,6 +48,10 @@ public class WechatCallbackController {
             log.warn("WeChat message signature verification failed");
             return "success"; // 微信要求回复 success 避免重试
         }
+        if (!callbackService.consumeNonce(nonce)) {
+            log.warn("WeChat message replay detected, nonce already consumed: {}", nonce);
+            return "success";
+        }
         return callbackService.handleMessage(xmlBody);
     }
 }

@@ -43,11 +43,14 @@ public class TaskDto {
         private Boolean reminderEnabled = false;
 
         @Valid
+        @Size(max = 20)
         private List<ImageRef> images;
 
         @Valid
+        @Size(max = 20)
         private List<LinkRef> links;
 
+        @Size(max = 50)
         private List<Long> tagIds;
     }
 
@@ -74,11 +77,14 @@ public class TaskDto {
         private Boolean reminderEnabled;
 
         @Valid
+        @Size(max = 20)
         private List<ImageRef> images;
 
         @Valid
+        @Size(max = 20)
         private List<LinkRef> links;
 
+        @Size(max = 50)
         private List<Long> tagIds;
     }
 
@@ -228,6 +234,7 @@ public class TaskDto {
     @Data
     public static class BulkActionRequest {
         @jakarta.validation.constraints.NotEmpty
+        @Size(max = 200)
         private List<Long> taskIds;
 
         @jakarta.validation.constraints.NotBlank
@@ -240,6 +247,7 @@ public class TaskDto {
     @Data
     public static class ReorderRequest {
         @jakarta.validation.constraints.NotEmpty
+        @Size(max = 500)
         private List<Long> taskIds;
     }
 

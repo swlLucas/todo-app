@@ -88,7 +88,9 @@ public interface TaskMapper extends BaseMapper<Task> {
 
     List<Task> selectByFullText(
             @Param("userId") Long userId,
-            @Param("query") String query
+            @Param("query") String query,
+            @Param("limit") int limit,
+            @Param("offset") int offset
     );
 
     long countByFullText(

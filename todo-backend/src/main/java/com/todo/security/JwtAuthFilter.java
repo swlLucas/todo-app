@@ -8,6 +8,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.stereotype.Component;
@@ -16,7 +17,6 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 import java.util.List;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
 
 @Slf4j
 @Component
@@ -25,6 +25,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
     private final JwtUtil jwtUtil;
     private final StringRedisTemplate redis;
+    private final UserAccessGuard userAccessGuard;
 
     public static final String BLACKLIST_PREFIX = "jwt:blacklist:";
 
@@ -35,20 +36,16 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         try {
             String token = extractToken(request);
             if (StringUtils.hasText(token) && jwtUtil.isValid(token)) {
-                // 黑名单校验(登出场景)
                 Boolean blacklisted = redis.hasKey(BLACKLIST_PREFIX + token);
                 if (Boolean.TRUE.equals(blacklisted)) {
                     log.debug("Token in blacklist");
                 } else if ("access".equals(jwtUtil.getType(token))) {
-                    Long userId   = jwtUtil.getUserId(token);
-                    // 快速拒绝被禁用的账户
-                    Boolean disabled = redis.opsForSet().isMember(
-                            com.todo.service.AdminService.DISABLED_USERS_KEY, userId.toString());
-                    if (Boolean.TRUE.equals(disabled)) {
-                        log.debug("User {} is disabled", userId);
+                    Long userId = jwtUtil.getUserId(token);
+                    if (!userAccessGuard.canAccess(userId)) {
+                        log.debug("Legacy token rejected for disabled or missing user: {}", userId);
                     } else {
                         String username = jwtUtil.getUsername(token);
-                        String role   = jwtUtil.getRole(token);
+                        String role = jwtUtil.getRole(token);
                         String authority = "ROLE_" + (role != null ? role.toUpperCase() : "GUEST");
 
                         AuthUser principal = new AuthUser(userId, username, role != null ? role : "guest");

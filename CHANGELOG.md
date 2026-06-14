@@ -7,6 +7,17 @@
 
 ## [Unreleased]
 
+### Security
+- 文件上传按魔数（magic bytes）校验真实图片类型，落盘扩展名由验证后的 MIME 反推，不再信任客户端 `Content-Type` 和原始文件名，杜绝伪装文件导致的存储型 XSS。
+- 上传失败错误信息脱敏，七牛响应体/堆栈仅入日志，对外返回通用文案。
+- 限流扩展到上传（30/min）、presign（120/min）、SSE ticket（30/min）。
+- 微信回调增加时间戳新鲜度校验（±300s）与 nonce 去重，防止回调重放。
+- presign 归属校验改为按 `objectKey` 精确匹配，消除 URL 编码差异误判。
+- JWKS 角色映射加白名单（user/admin/guest），过滤脏 role 防越权。
+
+### Changed
+- 全站切换 HTTPS：前端 Nginx 终止 TLS（443 + HTTP/2 + HSTS），80 端口仅做 ACME 验证与 301 跳转；CORS、`auth.issuer-uri`、`frontend-base-url` 默认值改为 `https://todo.5vvvl.top`；后端启用 `forward-headers-strategy`。迁移步骤见 `HTTPS_MIGRATION.md`。
+
 ## [4.4.6] - 2026-06-05
 
 ### Fixed

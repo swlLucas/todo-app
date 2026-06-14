@@ -368,6 +368,8 @@
               OR t.text ILIKE '%' || #{query} || '%'
           )
         ORDER BY rank DESC, t.task_date DESC, t.created_at DESC
+        LIMIT #{limit}
+        OFFSET #{offset}
     </select>
 
     <!-- 全文搜索 — 仅计数（用于分页） -->

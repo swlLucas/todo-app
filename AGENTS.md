@@ -42,9 +42,9 @@
 - Docker + docker-compose
 - 时区固定为 `Asia/Shanghai`
 - 服务器地址：**115.190.233.2**
-- 前端访问：http://115.190.233.2:3000
-- API 地址：http://115.190.233.2:3000/api（经前端 nginx 反代到后端容器；后端 8080 端口未映射到宿主机）
-- 健康检查：http://115.190.233.2:3000/api/health
+- 前端访问：https://todo.5vvvl.top
+- API 地址：https://todo.5vvvl.top/api（经前端 nginx 反代到后端容器；后端 8080 端口未映射到宿主机）
+- 健康检查：https://todo.5vvvl.top/api/health
 - SSH/管理：通过服务器 IP `115.190.233.2` 连接
 
 ---
@@ -158,9 +158,11 @@ todo-v4.1/
 
 ### 2. 认证安全
 - 最新认证主链路已迁移到服务器已部署的独立 `auth-server`：前端账号密码登录/注册/刷新/登出直接请求 `VITE_AUTH_SERVER_URL`（本地默认 `http://localhost:9000`，生产为 `/auth-server`），请求体带 `appCode: "todo"`。
-- 生产 auth-server 运行在外部 Docker 网络容器 `todo-auth-server:9000`，前端 Nginx 将 `/auth-server/` 反代到该容器；公开 issuer 为 `http://115.190.233.2:3000/auth-server`，健康检查为 `http://115.190.233.2:3000/auth-server/actuator/health`。
-- `auth-server` 签发 RS256 JWT，并通过 JWKS 暴露公钥；todo 后端使用 Spring Security OAuth2 Resource Server 的 `JwtDecoder` + 本地 `JwksAuthFilter` 校验 RS256 token，配置 `auth.issuer-uri=http://115.190.233.2:3000/auth-server`、`auth.app-code=todo`、`auth.enforce-audience=true`。
+- 生产 auth-server 运行在外部 Docker 网络容器 `todo-auth-server:9000`，前端 Nginx 将 `/auth-server/` 反代到该容器；公开 issuer 为 `https://todo.5vvvl.top/auth-server`，健康检查为 `https://todo.5vvvl.top/auth-server/actuator/health`。
+- `auth-server` 签发 RS256 JWT，并通过 JWKS 暴露公钥；todo 后端使用 Spring Security OAuth2 Resource Server 的 `JwtDecoder` + 本地 `JwksAuthFilter` 校验 RS256 token，配置 `auth.issuer-uri=https://todo.5vvvl.top/auth-server`、`auth.app-code=todo`、`auth.enforce-audience=true`。
 - 后端认证过滤顺序：`JwksAuthFilter` 先识别并校验 RS256 token，解析 `uid`、`preferred_username`/`sub`、`roles` 后写入 `AuthUser` 和 `ROLE_*`；legacy `JwtAuthFilter` 只处理旧 HS256 token。
+- `UserAccessGuard` 会在 RS256 与 legacy HS256 认证后检查本地 `users.enabled` 和 Redis 禁用集合，禁用/缺失用户不能继续访问业务接口。
+- 生产环境本地账号密码链路默认关闭：`app.auth.local-password-enabled=${LOCAL_PASSWORD_AUTH_ENABLED:false}`。本地注册、登录、刷新、忘记密码、重置密码、改密接口关闭后返回 403；微信 OAuth 兼容链路不受影响。开发默认 `LOCAL_PASSWORD_AUTH_ENABLED=true`。
 - `SecurityConfig` 保持无状态 Session；`/admin/**` 需要 `ROLE_ADMIN`，POST/PUT/PATCH/DELETE 需要 `ROLE_USER` 或 `ROLE_ADMIN`，其余业务接口要求已认证。
 - legacy HS256 JWT 仍保留给微信 OAuth 登录、微信绑定等本地兼容路径；`JWT_SECRET` 仍必须配置且至少 32 字节。
 - 前端仍把统一后的 `TokenStore` 保存到 `localStorage(todo_tokens)`，2 小时无操作由 `todo_last_active` 清理；401 时通过 `AUTH_SERVER /auth/refresh` 换新 token。
@@ -170,9 +172,11 @@ todo-v4.1/
 - 上传到 S3 兼容 OSS（七牛云/MinIO/阿里云 OSS），路径按 `uploads/yyyy/MM/dd/uuid.ext` 组织
 - 支持预签名 URL（私有空间读权限）
 - 允许类型：JPEG/PNG/GIF/WebP/BMP，单文件最大 10MB
+- 上传文件会写入 `file_objects` owner 表（`user_id/object_key/url/filename/size/content_type`）；`/files/presign` 只按 `file_objects.user_id + url` 授权，不再通过任务图片、头像、番剧封面反推 owner。历史 URL 由 `V5_1__security_hardening.sql` / `upgrade-v5.1-security-hardening.sql` 回填。
 
 ### 4. 数据同步
 - SSE (`/sse/stream`) 实时推送更新事件：`task:created` / `task:updated` / `task:deleted` / `task:bulk` / `notification`
+- SSE 连接先调用已认证接口 `GET /sse/ticket` 获取 60 秒一次性 ticket，再使用 `/sse/stream?ticket=...` 建立 EventSource；`token` query fallback 默认关闭（`SSE_ALLOW_TOKEN_QUERY_FALLBACK=false`）。
 - 审计日志通过 RabbitMQ 异步写入（`AuditLogConsumer`）
 - `diffImages` / `diffLinks` 实现图片和链接的增量更新（增/删/排序）
 - 通知事件不包含详情，前端收到后调用 `fetchUnreadCount()` 刷新 Masthead 红点数
@@ -182,6 +186,8 @@ todo-v4.1/
 - 自动填充 `createdAt` / `updatedAt`（通过 `MybatisPlusConfig` 的 `MetaObjectHandler`）
 - Task 关联的 images / links 为非持久字段 (`@TableField(exist = false)`)
 - 迁移脚本见 `upgrade-roles.sql` 和 `upgrade-v3.8.sql`，按需执行
+- 已引入 Flyway（`classpath:db/migration`）。生产默认启用 `FLYWAY_ENABLED=true`，开发默认关闭 `FLYWAY_ENABLED=false`，避免本地进程误迁远程开发库。
+- `V5_1__security_hardening.sql` 新增 `file_objects`，并为 tasks、task_images、task_links、sub_tasks、tags、task_tags、task_templates、animes、notifications 增加 `NOT VALID` 外键约束；新库 `schema.sql` 也同步这些约束。
 
 ### 6. 密码重置（v3.8）
 - Redis 存储 UUID 重置令牌，15 分钟有效期
@@ -228,7 +234,7 @@ todo-v4.1/
   - `views/NotificationView.vue` — 通知列表页，按类型显示彩色图标背景、未读高亮、相对时间戳、点击跳转关联任务
 - **SSE 实时联动**
   - `composables/useSync.ts` 监听 `notification` 事件，回调中调用 `notificationStore.fetchUnreadCount()` 刷新红点数
-  - SSE 连接地址：`/api/sse/stream?token=<accessToken>`（EventSource 不支持自定义 Header）
+  - SSE 连接流程：先请求 `/api/sse/ticket` 获取一次性 ticket，再连接 `/api/sse/stream?ticket=<ticket>`（EventSource 不支持自定义 Header，禁止继续把 access token 放入 query）
 - **Masthead 红点**
   - `Masthead.vue` 挂载时调用 `notifStore.fetchUnreadCount()`
   - 红点 CSS：`notif-badge`，绝对定位在铃铛按钮右上角，红色背景 (`var(--red)`)，最小 16px，超过 99 显示 "99+"
@@ -372,7 +378,7 @@ npx vue-tsc --noEmit
 
 ### 部署流程
 
-> 线上部署会先自动备份生产库：服务器端 `deploy.sh` 在构建/重启服务前执行 `pg_dump`，备份文件保存到 `/usr/todo/backups/postgres/todo_db_<YYYYMMDD_HHMMSS>.backup`。如果 `todo-postgres` 未运行或备份失败，部署必须中止。
+> 线上部署会先自动备份生产库：服务器端 `deploy.sh` 在构建/重启服务前记录 `users/tasks/audit_logs` 计数快照，执行 `pg_dump`，并用 `pg_restore --list` 验证备份文件可读。备份文件保存到 `/usr/todo/backups/postgres/todo_db_<YYYYMMDD_HHMMSS>.backup`，快照保存为同目录 `_snapshot.txt`。如果 `todo-postgres` 未运行、快照失败、备份为空或验证失败，部署必须中止。
 
 ```bash
 # 1. 确保构建产物存在
@@ -391,7 +397,7 @@ bash deploy.sh
 # 4. 部署成功后推送 tag
 git push origin main --tags
 
-# 访问 http://115.190.233.2:3000
+# 访问 https://todo.5vvvl.top
 ```
 
 ### 完整发布流程（含传包）
@@ -420,15 +426,19 @@ DB_PORT=5432
 DB_NAME=todo_db_dev           # 开发库；生产库为 todo_db
 DB_USERNAME=postgres
 DB_PASSWORD=xxx
+FLYWAY_ENABLED=false          # 本地默认关闭；生产 prod profile 默认 true
 REDIS_HOST=115.190.233.2
 REDIS_PORT=6379
 REDIS_PASSWORD=xxx
 JWT_SECRET=xxx（至少32字节）
-AUTH_ISSUER_URI=http://115.190.233.2:3000/auth-server
+LOCAL_PASSWORD_AUTH_ENABLED=true  # 生产默认 false，只允许 auth-server 账号密码主链路
+AUTH_ISSUER_URI=https://todo.5vvvl.top/auth-server
 OSS_ACCESS_KEY=xxx
 OSS_SECRET_KEY=xxx
 RABBITMQ_HOST=115.190.233.2
 RABBITMQ_PASSWORD=xxx
+SSE_TICKET_TTL_SECONDS=60
+SSE_ALLOW_TOKEN_QUERY_FALLBACK=false
 
 # ===== 微信 =====
 WX_APP_ID=xxx
@@ -450,6 +460,8 @@ WX_MP_REMINDER_TEMPLATE_ID=xxx（模板消息ID，申请后填写）
 | auth-server | `todo-auth-server`（独立部署，接入同一个 Docker network） |
 | 后端 | `todo-backend` |
 | 前端 | `todo-frontend` |
+
+PostgreSQL、Redis、RabbitMQ 在 `docker-compose.yml` 中只绑定 `127.0.0.1`，公网只暴露前端 `3000:80`；外部访问 API 继续经前端 Nginx `/api` 反代。
 
 ---
 
@@ -493,6 +505,16 @@ docker cp todo-postgres:/tmp/todo_db.backup /tmp/todo_db.backup
 
 # 4. 从服务器下载到本地
 scp root@115.190.233.2:/tmp/todo_db.backup /本地/路径/todo_db.backup
+```
+
+### 备份恢复演练
+
+```bash
+# 使用最新备份恢复到临时库并输出 users/tasks/audit_logs 计数，默认结束后删除临时库
+cd /usr/todo && bash restore-drill.sh
+
+# 指定备份文件；如需保留临时库供人工检查：
+KEEP_DRILL_DB=true bash restore-drill.sh backups/postgres/todo_db_YYYYMMDD_HHMMSS.backup
 ```
 
 ### 恢复到本地数据库
@@ -568,6 +590,8 @@ private String targetType;
 - Consumer 方法参数直接写具体 DTO 类型，Spring AMQP 自动反序列化
 - 队列：`todo.audit.log`（审计日志）、`todo.reminder`（任务提醒）
 - Exchange：`todo.topic`（TopicExchange，持久化）
+- 失败重试：Rabbit listener 使用 3 次指数退避重试（1s、2s、最多 10s）；重试耗尽后由 recoverer 投递到 `todo.dlx`。
+- DLQ：`todo.audit.log.dlq`、`todo.reminder.dlq`。主队列不写入 x-dead-letter 参数，避免已有 RabbitMQ 队列参数不一致导致启动失败。
 
 ### 审计日志调用
 - `TaskService` 内使用：`auditService.log(userId, username, action, targetType, targetId, detail, ip)`
@@ -590,8 +614,8 @@ window.bootstrap?.Modal?.getOrCreateInstance(el)
 ```
 
 ### SSE 连接
-- `EventSource` 不支持自定义 Header，token 通过 query param 传递
-- 连接地址：`/api/sse/stream?token=<accessToken>`
+- `EventSource` 不支持自定义 Header，不能把 access token 放入 query param
+- 连接流程：`GET /api/sse/ticket`（Bearer 认证）→ `/api/sse/stream?ticket=<ticket>`，ticket 60 秒有效且一次性使用
 - 任务事件 `task:created/updated/deleted/bulk` 直接刷新任务列表
 - 通知事件 `notification` 仅触发未读数刷新（事件不含详情，避免数据泄露）
 
@@ -791,7 +815,7 @@ codegraph impact TaskController
 3. [ ] 后端测试通过：`cd todo-backend && mvn test`
 4. [ ] 前端构建通过：`cd todo-vue && npm run build`
 5. [ ] 运行部署：`.\deploy.ps1 -Version vX.Y.Z`
-6. [ ] 验证线上：`curl http://115.190.233.2:3000/api/health`
+6. [ ] 验证线上：`curl https://todo.5vvvl.top/api/health`
 7. [ ] 推送 tag：`git push origin main --tags`（如有 remote）
 
 ### 常用 Git 操作

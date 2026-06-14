@@ -3,11 +3,16 @@ package com.todo.controller;
 import com.todo.dto.ApiResponse;
 import com.todo.dto.TaskDto;
 import com.todo.security.SecurityUtils;
+import com.todo.service.RateLimitService;
 import com.todo.service.TaskMutationService;
 import com.todo.service.TaskQueryService;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Size;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
@@ -16,10 +21,12 @@ import java.util.List;
 @RestController
 @RequestMapping("/tasks")
 @RequiredArgsConstructor
+@Validated
 public class TaskController {
 
     private final TaskQueryService    queryService;
     private final TaskMutationService mutationService;
+    private final RateLimitService    rateLimitService;
 
     @GetMapping
     public ApiResponse<TaskDto.PageResult> list(
@@ -28,8 +35,8 @@ public class TaskController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) Long tagId,
-            @RequestParam(defaultValue = "0")  int page,
-            @RequestParam(defaultValue = "50") int size
+            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "50") @Min(1) @Max(100) int size
     ) {
         if (keyword != null && !keyword.isBlank()) { startDate = null; endDate = null; }
         return ApiResponse.success(
@@ -124,16 +131,19 @@ public class TaskController {
 
     @GetMapping("/search")
     public ApiResponse<TaskDto.SearchResult> search(
-            @RequestParam String q,
-            @RequestParam(defaultValue = "0")  int page,
-            @RequestParam(defaultValue = "20") int size) {
+            @RequestParam @Size(max = 200) String q,
+            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
+        Long userId = SecurityUtils.currentUserId();
+        rateLimitService.checkSearch(userId);
         return ApiResponse.success(
-                queryService.searchByFullText(SecurityUtils.currentUserId(), q, page, size));
+                queryService.searchByFullText(userId, q, page, size));
     }
 
     @PostMapping("/bulk")
     public ApiResponse<TaskDto.BulkActionResponse> bulk(@Valid @RequestBody TaskDto.BulkActionRequest req) {
         Long userId = SecurityUtils.currentUserId();
+        rateLimitService.checkBulk(userId);
         int n = mutationService.bulkAction(userId, req);
         mutationService.pushBulkSync(userId, req.getAction());
         return ApiResponse.success(new TaskDto.BulkActionResponse(n));

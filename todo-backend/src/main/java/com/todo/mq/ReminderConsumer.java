@@ -14,6 +14,7 @@ import com.todo.service.SseService;
 import com.todo.service.WechatApiService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.amqp.AmqpRejectAndDontRequeueException;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -63,6 +64,7 @@ public class ReminderConsumer {
             }
         } catch (Exception e) {
             log.error("reminder consume failed: {}", msg, e);
+            throw new AmqpRejectAndDontRequeueException("reminder consume failed", e);
         }
     }
 

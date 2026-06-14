@@ -5,6 +5,7 @@ import com.todo.config.SecurityConfig;
 import com.todo.dto.TaskDto;
 import com.todo.mapper.AnimeMapper;
 import com.todo.mapper.AuditLogMapper;
+import com.todo.mapper.FileObjectMapper;
 import com.todo.mapper.InviteCodeMapper;
 import com.todo.mapper.NotificationMapper;
 import com.todo.mapper.SubTaskMapper;
@@ -18,6 +19,8 @@ import com.todo.mapper.UserWechatBindingMapper;
 import com.todo.mapper.UserWechatSubscriptionMapper;
 import com.todo.security.AuthUser;
 import com.todo.security.JwtUtil;
+import com.todo.security.UserAccessGuard;
+import com.todo.service.RateLimitService;
 import com.todo.service.TaskMutationService;
 import com.todo.service.TaskQueryService;
 import org.junit.jupiter.api.AfterEach;
@@ -32,6 +35,7 @@ import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -53,7 +57,10 @@ class TaskControllerTest {
 
     @MockitoBean TaskQueryService    queryService;
     @MockitoBean TaskMutationService mutationService;
+    @MockitoBean RateLimitService    rateLimitService;
     @MockitoBean JwtUtil jwtUtil;
+    @MockitoBean UserAccessGuard userAccessGuard;
+    @MockitoBean JwtDecoder jwtDecoder;
     @MockitoBean StringRedisTemplate redis;
 
     @MockitoBean UserMapper userMapper;
@@ -64,6 +71,7 @@ class TaskControllerTest {
     @MockitoBean TagMapper tagMapper;
     @MockitoBean SubTaskMapper subTaskMapper;
     @MockitoBean AuditLogMapper auditLogMapper;
+    @MockitoBean FileObjectMapper fileObjectMapper;
     @MockitoBean InviteCodeMapper inviteCodeMapper;
     @MockitoBean NotificationMapper notificationMapper;
     @MockitoBean TaskTemplateMapper taskTemplateMapper;
