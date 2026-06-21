@@ -2,7 +2,7 @@
 
 ## 项目概览
 
-功能完整的 Todo 应用，支持任务管理、番茄钟（冰淇淋）、关联番剧追踪、运动记录（卡路里/时长）、文件上传（OSS）、标签系统、子任务、模板、数据导入导出、管理后台、SSE 实时推送、审计日志、RabbitMQ 异步消息、SSE 通知、密码重置、全文搜索、OpenAPI 文档（SpringDoc + Swagger UI）、前端 TypeScript 类型自动生成、**微信公众号集成**（OAuth 网页授权登录、消息回调、模板消息推送、移动端 WebView 适配）。
+功能完整的 Todo 应用，支持任务管理、番茄钟（冰淇淋）、关联番剧追踪、运动记录（卡路里/时长）、文件上传（OSS）、标签系统、子任务、模板、数据导入导出、管理后台、SSE 实时推送、审计日志、RabbitMQ 异步消息、SSE 通知、密码重置、全文搜索、OpenAPI 文档（SpringDoc + Swagger UI）、前端 TypeScript 类型自动生成。
 
 ## 协作约定
 
@@ -32,11 +32,10 @@
 | 框架 | Vue 3 + Composition API |
 | 状态管理 | Pinia |
 | 路由 | Vue Router |
-| UI | Bootstrap 5 + Bootstrap Icons（导航栏已改用内联 SVG 兼容微信 WebView） |
+| UI | Bootstrap 5 + Bootstrap Icons |
 | API 文档 | Swagger UI (swagger-ui-dist) |
 | API 客户端 | @hey-api/client-fetch + @hey-api/openapi-ts（类型自动生成） |
 | 构建 | Vite |
-| 微信适配 | OAuth 网页授权 + 移动端 375px 响应式 + Object.hasOwn polyfill |
 
 ### 部署
 - Docker + docker-compose
@@ -48,7 +47,7 @@
 - SSH/管理：通过服务器 IP `115.190.233.2` 连接
 
 #### 部署拓扑实况（2026-06-14 上线 v5.0.0 时确认，务必先读）
-- **TLS 边缘是宿主机 nginx，不是容器**：宿主 nginx 在 443 用共享证书 `/etc/letsencrypt/live/5vvvl-subs/` 终止 TLS，反代到 `127.0.0.1:3000` 的 `todo-frontend`。容器维持 `3000:80`，**不要让容器去抢 80/443 或在容器内放证书**。同机宿主 nginx 还服务 admin/sgs/note/manga 等子域。
+- **TLS 边缘是宿主机 nginx，不是容器**：宿主 nginx 在 443 用共享证书 `/etc/letsencrypt/live/5vvvl-subs/` 终止 TLS，反代到 `127.0.0.1:3000` 的 `todo-frontend`。容器端口绑定为 `127.0.0.1:3000:80`，**不要让容器去抢 80/443、暴露公网 3000 或在容器内放证书**。同机宿主 nginx 还服务 admin/sgs/note/manga 等子域。
 - **`todo-auth-server` 被 4 个 app 共用**：todo、note-reader、sgs-shanhetu 都校验它签发 token 的 `iss`。改 issuer 必须 **lockstep 同改同重启**，漏一个那个 app 立即 401，且会触发各 app 全站重新登录。
   - issuer 配置位置：auth-server `/usr/auth-server/auth-server.env`（docker compose，`docker compose up -d --force-recreate` 生效）；note-reader `/usr/noteReader/shared/note-reader.env`（宿主 systemd `note-reader-backend`，:8081）；sgs `/usr/sgs-shanhetu/shared/sgs-shanhetu.env`（宿主 systemd `sgs-shanhetu-backend`，:8082）；todo 走 compose `AUTH_ISSUER_URI`。键名统一 `AUTH_ISSUER_URI`。
   - 当前 issuer = `https://todo.5vvvl.top/auth-server`（v5.0.0 起）。`auth-admin`(5177)、`translate-*` 无 auth env，不涉及。
@@ -69,9 +68,10 @@ todo-v4.1/
 ├── create-auth-db.sh                  # PostgreSQL 首次初始化时创建 auth_db
 ├── upgrade-roles.sql                  # 数据库迁移脚本
 ├── upgrade-v3.8.sql                   # v3.8 全文搜索基础设施迁移（tsvector + pg_trgm）
-├── upgrade-v4.3.sql                   # 公众号支持（user_wechat_bindings.app_type 列）
+├── upgrade-v4.3.sql                   # 历史微信绑定 app_type 迁移（v5.2 后退役）
 ├── upgrade-v4.5.sql                   # 运动类型分类（tasks/task_templates.sport_type）
 ├── upgrade-v5.0-auth-server.sql       # 接入独立 auth-server 的用户 ID 映射/本地 users projection 迁移
+├── upgrade-v5.2-drop-wechat.sql       # 微信退役：僵尸用户软禁用 + 删除微信表
 │
 ├── todo-backend/                      # Spring Boot 后端
 │   ├── Dockerfile                     # 多阶段构建→生产镜像
@@ -87,7 +87,7 @@ todo-v4.1/
 │       │   ├── RabbitMqConfig.java    # 消息队列定义
 │       │   └── NoCacheFilter.java     # no-cache 响应头（不干扰 CORS OPTIONS）
 │       ├── controller/
-│       │   ├── AuthController.java    # local profile/password/wechat endpoints；账号密码登录/注册/刷新由 auth-server 接管
+│       │   ├── AuthController.java    # local profile/password/profile endpoints；账号密码登录/注册/刷新由 auth-server 接管
 │       │   ├── TaskController.java    # CRUD + toggle/copy/bulk/stats + /search 全文搜索
 │       │   ├── SubTaskController.java
 │       │   ├── FileController.java    # upload/upload-batch/presign
@@ -101,11 +101,10 @@ todo-v4.1/
 │       │   ├── AuditController.java
 │       │   ├── SseController.java    # SSE 实时推送
 │       │   ├── NotificationController.java
-│       │   ├── WechatCallbackController.java  # 公众号消息回调（签名验证 + 事件处理）
 │       │   └── HealthController.java # /health 健康检查
 │       ├── security/
 │       │   ├── JwksAuthFilter.java    # 校验独立 auth-server 签发的 RS256 JWT（JWKS）
-│       │   ├── JwtUtil.java           # legacy HS256 token 签发/解析（主要保留给微信登录兼容）
+│       │   ├── JwtUtil.java           # legacy HS256 token 签发/解析（本地密码链路兼容）
 │       │   ├── JwtAuthFilter.java     # legacy HS256 JWT 校验；JwksAuthFilter 成功后不再接管
 │       │   ├── AuthUser.java          # Spring Security Principal
 │       │   └── SecurityUtils.java     # 获取当前登录用户
@@ -114,8 +113,6 @@ todo-v4.1/
 │       │   ├── SubTask.java
 │       │   ├── TaskImage.java / TaskLink.java
 │       │   ├── User.java
-│       │   ├── UserWechatBinding.java       # 微信绑定（openid + app_type）
-│       │   ├── UserWechatSubscription.java  # 模板消息订阅
 │       │   ├── Anime.java
 │       │   ├── Tag.java
 │       │   ├── TaskTemplate.java
@@ -169,13 +166,13 @@ todo-v4.1/
 - 最新认证主链路已迁移到服务器已部署的独立 `auth-server`：前端账号密码登录/注册/刷新/登出直接请求 `VITE_AUTH_SERVER_URL`（本地默认 `http://localhost:9000`，生产为 `/auth-server`），请求体带 `appCode: "todo"`。
 - 生产 auth-server 运行在外部 Docker 网络容器 `todo-auth-server:9000`，前端 Nginx 将 `/auth-server/` 反代到该容器；公开 issuer 为 `https://todo.5vvvl.top/auth-server`，健康检查为 `https://todo.5vvvl.top/auth-server/actuator/health`。
 - `auth-server` 签发 RS256 JWT，并通过 JWKS 暴露公钥；todo 后端使用 Spring Security OAuth2 Resource Server 的 `JwtDecoder` + 本地 `JwksAuthFilter` 校验 RS256 token，配置 `auth.issuer-uri=https://todo.5vvvl.top/auth-server`、`auth.app-code=todo`、`auth.enforce-audience=true`。
-- 后端认证过滤顺序：`JwksAuthFilter` 先识别并校验 RS256 token，解析 `uid`、`preferred_username`/`sub`、`roles` 后写入 `AuthUser` 和 `ROLE_*`；legacy `JwtAuthFilter` 只处理旧 HS256 token。
-- `UserAccessGuard` 会在 RS256 与 legacy HS256 认证后检查本地 `users.enabled` 和 Redis 禁用集合，禁用/缺失用户不能继续访问业务接口。
-- 生产环境本地账号密码链路默认关闭：`app.auth.local-password-enabled=${LOCAL_PASSWORD_AUTH_ENABLED:false}`。本地注册、登录、刷新、忘记密码、重置密码、改密接口关闭后返回 403；微信 OAuth 兼容链路不受影响。开发默认 `LOCAL_PASSWORD_AUTH_ENABLED=true`。
+- 后端认证过滤顺序：`JwksAuthFilter` 先按 JWT header `alg == RS256` 精确识别并校验 RS256 token，解析 `uid`、`preferred_username`/`sub`、`roles` 后写入 `AuthUser` 和 `ROLE_*`；legacy `JwtAuthFilter` 只处理旧 HS256 token。
+- `UserAccessGuard` 会在 RS256 与 legacy HS256 认证后检查本地 `users.enabled` 和 Redis 禁用集合，禁用/缺失用户不能继续访问业务接口；生产 `LOCAL_PASSWORD_AUTH_ENABLED=false` 时 `JwtAuthFilter` 验证侧也关闭，HS256 token 不再被认证。
+- 生产环境本地账号密码链路默认关闭：`app.auth.local-password-enabled=${LOCAL_PASSWORD_AUTH_ENABLED:false}`。本地注册、登录、刷新、忘记密码、重置密码、改密接口关闭后返回 403。开发默认 `LOCAL_PASSWORD_AUTH_ENABLED=true`。
 - `SecurityConfig` 保持无状态 Session；`/admin/**` 需要 `ROLE_ADMIN`，POST/PUT/PATCH/DELETE 需要 `ROLE_USER` 或 `ROLE_ADMIN`，其余业务接口要求已认证。
-- legacy HS256 JWT 仍保留给微信 OAuth 登录、微信绑定等本地兼容路径；`JWT_SECRET` 仍必须配置且至少 32 字节。
+- legacy HS256 JWT 仅保留给开发/本地账号密码兼容路径；`JWT_SECRET` 仍必须配置且至少 32 字节。
 - 前端仍把统一后的 `TokenStore` 保存到 `localStorage(todo_tokens)`，2 小时无操作由 `todo_last_active` 清理；401 时通过 `AUTH_SERVER /auth/refresh` 换新 token。
-- v5.0 迁移脚本 `upgrade-v5.0-auth-server.sql` 新增 `auth_user_id_mapping`，并在本地 `users` projection 上补 `auth_user_id`；`users` 仍保留给微信绑定、头像/用户名等 todo 本地资料。
+- v5.0 迁移脚本 `upgrade-v5.0-auth-server.sql` 新增 `auth_user_id_mapping`，并在本地 `users` projection 上补 `auth_user_id`；`users` 仍保留给头像/用户名、禁用状态等 todo 本地资料。
 
 ### 3. 文件系统
 - 上传到 S3 兼容 OSS（七牛云/MinIO/阿里云 OSS），路径按 `uploads/yyyy/MM/dd/uuid.ext` 组织
@@ -215,7 +212,7 @@ todo-v4.1/
 ### 8. API 文档 & 前端代码生成（v4.1）
 - **SpringDoc OpenAPI 3.1** (`springdoc-openapi-starter-webmvc-ui:2.8.6`)
   - `OpenApiConfig.java` 配置应用信息、JWT Bearer 安全方案、`/api` 服务器前缀
-  - 生产可访问：`/swagger-ui.html` 标准页面；`/v3/api-docs` JSON 规范
+  - 开发可访问：`/swagger-ui.html` 标准页面；`/v3/api-docs` JSON 规范。生产通过 `springdoc.*.enabled=false` 关闭，端点返回 404。
   - `SecurityConfig` 中放行 `/v3/api-docs/**`、`/swagger-ui/**`、`/swagger-ui.html`
 - **API 文档嵌入应用**
   - `/docs` 路由 → `ApiDocsView.vue`，使用 `swagger-ui-dist` 的 `SwaggerUIBundle`
@@ -251,49 +248,6 @@ todo-v4.1/
 - **通知类型图标配色**
   - `TASK_REMINDER` → 蓝色，`TASK_COMPLETED` → 绿色，`SYSTEM` → 紫色，`BULK_ACTION` → 橙色，默认灰色
   - 使用 Bootstrap Icons：`bi-alarm`/`bi-check-circle`/`bi-info-circle`/`bi-list-task`/`bi-bell`
-
-### 10. 微信公众号集成（v4.1）
-
-**架构概览：** 公众号 = 现有 todo-vue（OAuth 适配 + 移动端优化）
-
-#### OAuth 网页授权登录
-- **流程：** 检测微信浏览器 UA → 显示「微信一键登录」按钮 → 跳转 `sns/oauth2/authorize` → 回调带 `code` → 调用 todo 后端 `POST /auth/wechat-mp-login` → 后端 `mpCode2Token` 换 openid → 签发 legacy HS256 JWT 并适配为前端 `TokenStore`
-- **后端端点：** `AuthController.wechatMpLogin()` → `AuthService.loginByWechatMp()` → `WechatApiService.mpCode2Token()`
-- **核心方法：** `loginByWechatOpenid(openid, appType, nickname, avatarUrl, unionid)` — 被小程序和公众号共用
-- **用户绑定表：** `user_wechat_bindings` 增加 `app_type` 字段（`miniprogram` / `mp`），同用户可绑定两个平台
-- **Dual login：** 登录页同时支持微信 OAuth 和用户名密码；用户名密码登录/注册/刷新/登出走独立 `auth-server`，微信 OAuth 暂保留 todo 后端兼容路径。
-
-#### 消息回调
-- **端点：** `GET/POST /wechat/callback`（SecurityConfig 放行）
-- **验证：** `WechatCallbackService.checkSignature()` — SHA1 签名验证
-- **事件处理：** 关注自动回复、文本关键词（任务/统计/帮助）
-
-#### 模板消息推送
-- **触发：** `ReminderConsumer` → 查询 `user_wechat_bindings` (appType=mp) + `user_wechat_subscriptions` → `WechatApiService.sendTemplateMessage()`
-
-#### 移动端适配（iPhone 14 / 390px）
-- **Masthead：** 640px 以下改为双层布局，品牌/用户操作在首行，核心导航 5 等分网格展示，避免横向滚动；API/管理入口在窄屏隐藏。
-- **首页顺序：** 手机端优先展示任务主流程（输入、搜索、筛选、任务列表），日期/统计上下文排到主流程后面。
-- **TaskCompose / TaskItem：** 640px 以下输入工具、提醒、附件和任务元数据垂直/网格化，按钮保持触控尺寸，避免 iPhone 14 视口溢出。
-- **快捷入口：** 手机端底部模板/标签/备份/番剧/统计按钮使用可换行网格。
-- **其它页面：** 番剧、统计、通知、管理页的 navbar / nav-pills / chart / table 通过全局移动端兜底规则收紧间距并允许必要的横向滚动。
-- **polyfill：** `main.ts` 添加 `Object.hasOwn` polyfill
-- **日历修复：** `CalendarView` 月末日期改用 `new Date().getDate()` 计算
-
-#### 环境变量
-```bash
-WX_APP_ID=wx***
-WX_APP_SECRET=***
-WX_MP_TOKEN=回调验证Token
-WX_MP_REMINDER_TEMPLATE_ID=模板消息ID
-```
-
-#### 微信开发者工具测试
-1. 「公众号网页项目」，URL: `http://localhost:5173/login`
-2. 绿色微信按钮 + 账号密码 Tab 同时可见
-3. OAuth 全流程需要 ngrok + 测试号
-
----
 
 ## 代码规范检查清单（Karpathy Guidelines）
 
@@ -430,7 +384,7 @@ cd /usr/todo && bash deploy.sh
 
 ### 环境变量（通过 `.env` 文件提供）
 ```
-DB_HOST=115.190.233.2        # 数据库服务器
+DB_HOST=localhost             # 默认本地；远程开发库需显式覆盖
 DB_PORT=5432
 DB_NAME=todo_db_dev           # 开发库；生产库为 todo_db
 DB_USERNAME=postgres
@@ -449,11 +403,6 @@ RABBITMQ_PASSWORD=xxx
 SSE_TICKET_TTL_SECONDS=60
 SSE_ALLOW_TOKEN_QUERY_FALLBACK=false
 
-# ===== 微信 =====
-WX_APP_ID=xxx
-WX_APP_SECRET=xxx
-WX_MP_TOKEN=xxx（公众号回调Token，自定义随机字符串）
-WX_MP_REMINDER_TEMPLATE_ID=xxx（模板消息ID，申请后填写）
 ```
 
 前端 auth-server 地址通过 `todo-vue/.env.*` 提供：本地开发 `VITE_AUTH_SERVER_URL=http://localhost:9000`，生产构建 `VITE_AUTH_SERVER_URL=/auth-server`，由前端 Nginx 反代到外部 Docker 网络中的 `todo-auth-server:9000`。
@@ -470,7 +419,7 @@ WX_MP_REMINDER_TEMPLATE_ID=xxx（模板消息ID，申请后填写）
 | 后端 | `todo-backend` |
 | 前端 | `todo-frontend` |
 
-PostgreSQL、Redis、RabbitMQ 在 `docker-compose.yml` 中只绑定 `127.0.0.1`，公网只暴露前端 `3000:80`；外部访问 API 继续经前端 Nginx `/api` 反代。
+PostgreSQL、Redis、RabbitMQ 以及前端 `3000:80` 在 `docker-compose.yml` 中只绑定 `127.0.0.1`；公网只走宿主机 Nginx 443，外部访问 API 继续经前端 Nginx `/api` 反代。
 
 ---
 
@@ -900,7 +849,7 @@ git tag -a v4.2.0 -m "..."    # 创建带注释的 tag
 - **URL 状态持久化**：已实现；Vue Router query 同步首页 `date`、`filter`、`tagId`，刷新或分享链接后恢复当前任务视图。
 - **快捷键**：已实现；新增 `composables/useHotkeys.ts`，首页支持 `Ctrl+K` 搜索、`Ctrl+Enter` 提交任务草稿、`D` 跳今日。
 - **任务草稿自动保存**：已实现；`localStorage` 缓存 TaskCompose 文本、日期、运动、提醒、优先级、标签和链接草稿，下次打开恢复提示。
-- **用户设置页**：新建 `views/SettingsView.vue`，路由 `/settings`，集成改密码 + 微信绑定/解绑入口（后端接口已存在）
+- **用户设置页**：新建 `views/SettingsView.vue`，路由 `/settings`，集成改密码。
 - **管理后台增强**：系统总览统计（总用户/任务/今日活跃）+ 通知广播（向所有用户发 SYSTEM 通知）
 - **邮件降级提示**：保留开发模式返回 `resetUrl` 的现有行为；生产环境需开启 `MAIL_ENABLED=true` 由 SMTP 发送邮件
 
@@ -910,5 +859,13 @@ git tag -a v4.2.0 -m "..."    # 创建带注释的 tag
 - **运动类型分类**：已实现；Task / TaskTemplate 加 `sport_type` 字段，新增/编辑/模板/复制/导入导出均保留分类，前端支持跑步、步行、骑行、力量、游泳、瑜伽、球类、其他，统计页按类型展示运动分布。
 - **日历视图年月快速跳转**：已实现；`CalendarView.vue` 顶部新增年份/月选择器和跳转按钮，切换后加载对应月份并选中 1 日。
 - **CSV 导出入口**：`DataModal.vue` 加 CSV 导出按钮（后端 `DataController` 已实现）
-- **PWA 离线支持**：Vite PWA 插件 + Service Worker（微信 WebView 兼容性需测试）
+- **PWA 离线支持**：Vite PWA 插件 + Service Worker
 - **Prometheus metrics**：`pom.xml` 加 `micrometer-registry-prometheus`，暴露 `/actuator/prometheus`
+
+## Production release traceability (v5.2+)
+
+- The single source of truth for the toDo release version is `todo-vue/package.json`. Run `scripts/prepare-release.ps1` to sync `todo-backend/pom.xml`, `todo-vue/package-lock.json`, and `CHANGELOG.md`.
+- Production deployment must be based on a committed and tagged release. The default `deploy.ps1` path refuses a dirty working tree, a missing `v<version>` tag, or a tag that does not point at `HEAD`.
+- `-AllowDirty` is an emergency-only override. It records `dirty=true` in `RELEASE.txt` and must be called out in handoff notes.
+- `/usr/todo` on the server is intentionally not a git checkout. The release tarball carries `RELEASE.txt` with `version`, `commit`, `tag`, `buildTime`, and `commitVerifiedByPackager=true`; `deploy.sh` prints these values and verifies health metadata after container restart.
+- `/api/health` must return `data.version`, `data.commit`, `data.tag`, and `data.buildTime`. A production deploy is not accepted unless these match the release package.

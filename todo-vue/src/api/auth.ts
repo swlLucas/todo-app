@@ -1,5 +1,5 @@
 import { request, AUTH_SERVER, adaptAuthToken, getTokens } from './http'
-import type { TokenStore, TokenResponse, LoginRequest, RegisterRequest, User, ForgotPasswordResponse, WechatBindingStatus } from '@/types'
+import type { TokenStore, LoginRequest, RegisterRequest, User, ForgotPasswordResponse } from '@/types'
 
 async function authServerPost(path: string, body: unknown, token?: string): Promise<Response> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' }
@@ -44,17 +44,4 @@ export const authApi = {
 
   changePassword: (oldPassword: string, newPassword: string) =>
     request<null>('/auth/change-password', { method: 'POST', body: JSON.stringify({ oldPassword, newPassword }) }),
-
-  /** 公众号网页授权登录 */
-  loginByWechatMp: (code: string) =>
-    request<{ token: TokenResponse; newUser: boolean }>('/auth/wechat-mp-login', { method: 'POST', body: JSON.stringify({ code }) }),
-
-  wechatBindingStatus: () =>
-    request<WechatBindingStatus>('/auth/wechat/binding-status'),
-
-  bindWechat: (code: string) =>
-    request<null>('/auth/wechat-bind', { method: 'POST', body: JSON.stringify({ code }) }),
-
-  unbindWechat: () =>
-    request<null>('/auth/wechat-unbind', { method: 'POST' }),
 }

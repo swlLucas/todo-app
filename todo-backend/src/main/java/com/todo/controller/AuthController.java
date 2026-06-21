@@ -2,8 +2,6 @@ package com.todo.controller;
 
 import com.todo.dto.ApiResponse;
 import com.todo.dto.AuthDto;
-import com.todo.dto.WechatDto;
-import com.todo.dto.WechatMpDto;
 import com.todo.security.SecurityUtils;
 import com.todo.service.AuthService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -72,41 +70,5 @@ public class AuthController {
             @Valid @RequestBody AuthDto.ChangePasswordRequest req) {
         authService.changePassword(SecurityUtils.currentUserId(), req);
         return ApiResponse.success("密码已更新，请重新登录", null);
-    }
-
-    // ──── WeChat Mini Program ────
-
-    @PostMapping("/wechat-login")
-    public ApiResponse<WechatDto.LoginResponse> wechatLogin(@Valid @RequestBody WechatDto.LoginRequest req) {
-        WechatDto.LoginResponse resp = authService.loginByWechat(
-                req.getCode(), req.getNickname(), req.getAvatarUrl());
-        String msg = resp.isNewUser() ? "注册并登录成功" : "登录成功";
-        return ApiResponse.success(msg, resp);
-    }
-
-    // ──── WeChat Official Account (公众号) ────
-
-    @PostMapping("/wechat-mp-login")
-    public ApiResponse<WechatMpDto.LoginResponse> wechatMpLogin(@Valid @RequestBody WechatMpDto.LoginRequest req) {
-        WechatMpDto.LoginResponse resp = authService.loginByWechatMp(req.getCode());
-        String msg = resp.isNewUser() ? "注册并登录成功" : "登录成功";
-        return ApiResponse.success(msg, resp);
-    }
-
-    @PostMapping("/wechat-bind")
-    public ApiResponse<Void> wechatBind(@Valid @RequestBody WechatDto.BindRequest req) {
-        authService.bindWechat(SecurityUtils.currentUserId(), req.getCode());
-        return ApiResponse.success("微信绑定成功", null);
-    }
-
-    @PostMapping("/wechat-unbind")
-    public ApiResponse<Void> wechatUnbind() {
-        authService.unbindWechat(SecurityUtils.currentUserId());
-        return ApiResponse.success("微信已解绑", null);
-    }
-
-    @GetMapping("/wechat/binding-status")
-    public ApiResponse<WechatDto.BindingStatus> wechatBindingStatus() {
-        return ApiResponse.success(authService.getBindingStatus(SecurityUtils.currentUserId()));
     }
 }

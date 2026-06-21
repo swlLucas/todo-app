@@ -1,171 +1,224 @@
-# Todo App 一键部署脚本（PowerShell）
-# 用法：在项目根目录运行  .\deploy.ps1 [-Version <version>]
-#
-# 流程：
-#   0. 检查 git 工作区是否干净 + 确认版本号
-#   1. 本地构建 jar + 前端 dist
-#   2. 用 tar 打包成 slim tarball（排除 node_modules / .git / source / .idea 等约 160MB）
-#   3. scp 上传 tarball 到 /usr/todo/（约 50MB）
-#   4. ssh 远端：解压 → 跑 deploy.sh
-#   5. 部署成功后打 git tag
-
 param(
-  [string]$Version = ""
+  [switch]$AllowDirty,
+  [switch]$SkipBuild,
+  [switch]$DryRun
 )
 
 $ErrorActionPreference = 'Stop'
-$ProjectName = 'toDo'             # 本地目录名
-$RemoteHost  = 'root@115.190.233.2'
-$RemoteBase  = '/usr/todo'
 
-# ---- 0. 版本检查 ----
-Push-Location D:/ClaudeCodeProject/toDo
+$ProjectName = 'toDo'
+$RemoteHost = 'root@115.190.233.2'
+$RemoteBase = '/usr/todo'
+$HealthUrl = 'https://todo.5vvvl.top/api/health'
+$RepoRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
+$Tarball = Join-Path $RepoRoot "$ProjectName.tar.gz"
+$ReleaseFile = Join-Path $RepoRoot 'RELEASE.txt'
 
-# 非交互模式（PS 用 -NonInteractive 或在 CI 中跑）下，所有 Read-Host 默认放行（"y"）
-$Interactive = [Environment]::UserInteractive -and -not $Host.Name.Contains('NonInteractive')
+function Invoke-Git {
+  param([string[]]$GitArgs)
 
-function Confirm-Or-Default([string]$prompt, [string]$default = 'y') {
-  if (-not $Interactive) {
-    Write-Host "$prompt [non-interactive: $default]" -ForegroundColor DarkGray
-    return $default
+  $output = & git @GitArgs
+  if ($LASTEXITCODE -ne 0) {
+    throw "git $($GitArgs -join ' ') failed"
   }
-  return Read-Host $prompt
+  return $output
 }
 
-$gitStatus = git status --porcelain
-if ($gitStatus) {
-  Write-Host "WARNING: Git working tree is not clean:" -ForegroundColor Yellow
-  Write-Host $gitStatus
-  $confirm = Confirm-Or-Default "Continue anyway? (y/n)"
-  if ($confirm -ne 'y') { Pop-Location; exit 1 }
-}
-
-$currentVer = git describe --tags --abbrev=0 2>$null
-if (-not $currentVer) { $currentVer = "v0.0.0" }
-Write-Host "Current version: $currentVer" -ForegroundColor Cyan
-
-if (-not $Version) {
-  if ($Interactive) {
-    $Version = Read-Host "Enter new version (e.g. v4.2.0, press Enter to skip tagging)"
-  } else {
-    Write-Host "No -Version specified and shell is non-interactive; will skip tagging." -ForegroundColor DarkGray
+function Read-FrontendVersion {
+  $version = (& node -p "require('./todo-vue/package.json').version").Trim()
+  if ($LASTEXITCODE -ne 0) {
+    throw "Unable to read todo-vue/package.json version with node."
   }
-}
-
-# Tag 已存在则提示并跳过（防止覆盖手动 commit 出的 release）
-$tagExists = $false
-if ($Version) {
-  git rev-parse -q --verify "refs/tags/$Version" *> $null
-  if ($LASTEXITCODE -eq 0) {
-    Write-Host "Tag $Version already exists; will skip release commit + retag." -ForegroundColor DarkGray
-    $tagExists = $true
+  if ($version -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$') {
+    throw "todo-vue/package.json version is not valid SemVer: $version"
   }
+  return $version
 }
 
-if ($Version -and -not $tagExists) {
-  # CHANGELOG 检查：看最近 10 个 commit 中是否动过 CHANGELOG.md（覆盖"已 commit 但未 tag"的情形）
-  $changelogTouched = git log -10 --name-only --pretty=format: -- CHANGELOG.md | Where-Object { $_ -match 'CHANGELOG\.md' }
-  $changelogDirty = git diff HEAD -- CHANGELOG.md
-  if (-not $changelogTouched -and -not $changelogDirty) {
-    Write-Host "WARNING: CHANGELOG.md has no changes in the last 10 commits or working tree." -ForegroundColor Yellow
-    $confirm = Confirm-Or-Default "Continue without changelog update? (y/n)"
-    if ($confirm -ne 'y') { Pop-Location; exit 1 }
+function Assert-VersionAlignment([string]$Version) {
+  [xml]$pom = Get-Content -Raw (Join-Path $RepoRoot 'todo-backend/pom.xml')
+  $backendVersion = [string]$pom.project.version
+  if ($backendVersion -ne $Version) {
+    throw "Version mismatch: todo-backend/pom.xml=$backendVersion, todo-vue/package.json=$Version. Run scripts/prepare-release.ps1 first."
+  }
+
+  $lockPath = Join-Path $RepoRoot 'todo-vue/package-lock.json'
+  if (Test-Path $lockPath) {
+    $lockVersions = (& node -e "const p=require('./todo-vue/package-lock.json'); console.log([p.version, p.packages[''] && p.packages[''].version].join('\n'))")
+    if ($LASTEXITCODE -ne 0) {
+      throw "Unable to read todo-vue/package-lock.json with node."
+    }
+    if ([string]$lockVersions[0] -ne $Version -or [string]$lockVersions[1] -ne $Version) {
+      throw "Version mismatch in todo-vue/package-lock.json. Run scripts/prepare-release.ps1 first."
+    }
   }
 }
 
-Pop-Location
+function Assert-GitReleaseReady([string]$Version, [switch]$AllowDirty) {
+  $status = git status --porcelain
+  if ($status -and -not $AllowDirty) {
+    throw "Refusing deploy from dirty working tree. Commit/tag the release first, or pass -AllowDirty for emergency deployment."
+  }
+  if ($status -and $AllowDirty) {
+    Write-Host "WARNING: -AllowDirty set; release manifest will record dirty=true." -ForegroundColor Yellow
+  }
 
-# ---- 1. 本地构建后端 ----
-Write-Host "===== [1/5] 本地构建后端 =====" -ForegroundColor Cyan
-Push-Location todo-backend
-mvn clean package -DskipTests -q
-if ($LASTEXITCODE -ne 0) { Pop-Location; exit 1 }
-Pop-Location
+  $tag = "v$Version"
+  git rev-parse -q --verify "refs/tags/$tag" *> $null
+  $tagExists = $LASTEXITCODE -eq 0
+  if (-not $tagExists -and -not $AllowDirty) {
+    throw "Refusing deploy because tag $tag does not exist."
+  }
 
-# ---- 2. 本地构建前端 ----
-Write-Host "===== [2/5] 本地构建前端 =====" -ForegroundColor Cyan
-Push-Location todo-vue
-npm run build
-if ($LASTEXITCODE -ne 0) { Pop-Location; exit 1 }
-Pop-Location
+  $head = (Invoke-Git -GitArgs @('rev-parse', 'HEAD')).Trim()
+  if ($tagExists) {
+    $tagCommit = (Invoke-Git -GitArgs @('rev-list', '-n', '1', $tag)).Trim()
+    if ($tagCommit -ne $head -and -not $AllowDirty) {
+      throw "Refusing deploy because HEAD $head is not tag $tag ($tagCommit)."
+    }
+  }
 
-# ---- 3. 打包 slim tarball ----
-Write-Host "===== [3/5] 打包 slim tarball =====" -ForegroundColor Cyan
-$Tarball = "${ProjectName}.tar.gz"
-if (Test-Path $Tarball) { Remove-Item $Tarball }
+  $verified = (-not [bool]$status) -and $tagExists -and ($tagCommit -eq $head)
 
-Push-Location ..
-tar `
-    --exclude="$ProjectName/todo-vue/node_modules" `
-    --exclude="$ProjectName/todo-vue/.vite" `
-    --exclude="$ProjectName/todo-backend/target/classes" `
-    --exclude="$ProjectName/todo-backend/target/test-classes" `
-    --exclude="$ProjectName/todo-backend/target/generated-sources" `
-    --exclude="$ProjectName/todo-backend/target/maven-archiver" `
-    --exclude="$ProjectName/todo-backend/target/maven-status" `
-    --exclude="$ProjectName/todo-backend/target/surefire-reports" `
-    --exclude="$ProjectName/todo-backend/target/*.original" `
-    --exclude="$ProjectName/.git" `
-    --exclude="$ProjectName/.idea" `
-    --exclude="$ProjectName/.vscode" `
-    --exclude="$ProjectName/.agents" `
-    --exclude="$ProjectName/.claude/worktrees" `
-    --exclude="$ProjectName/backups" `
-    --exclude="$ProjectName/$Tarball" `
-    -czf "$ProjectName/$Tarball" `
-    "$ProjectName"
-if ($LASTEXITCODE -gt 1) { Pop-Location; exit 1 }
-Pop-Location
+  return @{
+    Version = $Version
+    Tag = $(if ($tagExists) { $tag } else { "untagged-v$Version" })
+    Commit = $head
+    Dirty = [bool]$status
+    Verified = $verified
+  }
+}
 
-$size = (Get-Item $Tarball).Length / 1MB
-Write-Host ("  tarball: {0:N1} MB" -f $size) -ForegroundColor Green
+function Write-ReleaseManifest($Release) {
+  $buildTime = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+  $content = @(
+    "version=$($Release.Version)"
+    "commit=$($Release.Commit)"
+    "tag=$($Release.Tag)"
+    "buildTime=$buildTime"
+    "dirty=$($Release.Dirty.ToString().ToLowerInvariant())"
+    "commitVerifiedByPackager=$($Release.Verified.ToString().ToLowerInvariant())"
+  )
+  Set-Content -Path $ReleaseFile -Value $content -Encoding ascii
+}
 
-# ---- 4. 上传 + 远端部署 ----
-Write-Host "===== [4/5] 上传 + 远端部署 =====" -ForegroundColor Cyan
-scp $Tarball "${RemoteHost}:/tmp/${Tarball}"
-if ($LASTEXITCODE -ne 0) { exit 1 }
+function Invoke-Build($Release) {
+  if ($SkipBuild) {
+    Write-Host "Skipping local build by request." -ForegroundColor Yellow
+    return
+  }
 
-$remoteCmd = @"
+  Write-Host "===== [1/5] Building backend =====" -ForegroundColor Cyan
+  Push-Location (Join-Path $RepoRoot 'todo-backend')
+  try {
+    mvn clean package -DskipTests "-Dgit.commit=$($Release.Commit)" "-Dgit.tag=$($Release.Tag)"
+    if ($LASTEXITCODE -ne 0) { throw 'Backend build failed.' }
+  } finally {
+    Pop-Location
+  }
+
+  Write-Host "===== [2/5] Building frontend =====" -ForegroundColor Cyan
+  Push-Location (Join-Path $RepoRoot 'todo-vue')
+  try {
+    npm run build
+    if ($LASTEXITCODE -ne 0) { throw 'Frontend build failed.' }
+  } finally {
+    Pop-Location
+  }
+}
+
+function New-Tarball {
+  Write-Host "===== [3/5] Packaging release tarball =====" -ForegroundColor Cyan
+  if (Test-Path $Tarball) { Remove-Item $Tarball -Force }
+
+  Push-Location (Join-Path $RepoRoot '..')
+  try {
+    tar `
+      --exclude="$ProjectName/todo-vue/node_modules" `
+      --exclude="$ProjectName/todo-vue/.vite" `
+      --exclude="$ProjectName/todo-backend/target/classes" `
+      --exclude="$ProjectName/todo-backend/target/test-classes" `
+      --exclude="$ProjectName/todo-backend/target/generated-sources" `
+      --exclude="$ProjectName/todo-backend/target/maven-archiver" `
+      --exclude="$ProjectName/todo-backend/target/maven-status" `
+      --exclude="$ProjectName/todo-backend/target/surefire-reports" `
+      --exclude="$ProjectName/todo-backend/target/*.original" `
+      --exclude="$ProjectName/.git" `
+      --exclude="$ProjectName/.idea" `
+      --exclude="$ProjectName/.vscode" `
+      --exclude="$ProjectName/.agents" `
+      --exclude="$ProjectName/.claude/worktrees" `
+      --exclude="$ProjectName/backups" `
+      --exclude="$ProjectName/$ProjectName.tar.gz" `
+      -czf "$ProjectName/$ProjectName.tar.gz" `
+      "$ProjectName"
+    if ($LASTEXITCODE -gt 1) { throw 'tar packaging failed.' }
+  } finally {
+    Pop-Location
+  }
+
+  $size = (Get-Item $Tarball).Length / 1MB
+  Write-Host ("tarball: {0:N1} MB" -f $size) -ForegroundColor Green
+}
+
+function Invoke-RemoteDeploy {
+  Write-Host "===== [4/5] Uploading and deploying =====" -ForegroundColor Cyan
+  scp $Tarball "${RemoteHost}:/tmp/${ProjectName}.tar.gz"
+  if ($LASTEXITCODE -ne 0) { throw 'scp upload failed.' }
+
+  $remoteCmd = @"
 set -e
-tar xzf /tmp/$Tarball --strip-components=1 -C $RemoteBase
-rm /tmp/$Tarball
+tar xzf /tmp/$ProjectName.tar.gz --strip-components=1 -C $RemoteBase
+rm /tmp/$ProjectName.tar.gz
 cd $RemoteBase
 chmod +x deploy.sh
 ./deploy.sh
 "@
 
-ssh $RemoteHost $remoteCmd
-if ($LASTEXITCODE -ne 0) { exit 1 }
+  ssh $RemoteHost $remoteCmd
+  if ($LASTEXITCODE -ne 0) { throw 'remote deploy failed.' }
+}
 
-# ---- 5. 打版本 tag ----
-if ($Version -and $tagExists) {
-  Write-Host "===== [5/5] Tag $Version 已存在，跳过 commit + tag =====" -ForegroundColor DarkGray
-} elseif ($Version) {
-  Write-Host "===== [5/5] 创建 git tag: $Version =====" -ForegroundColor Cyan
-  Push-Location D:/ClaudeCodeProject/toDo
-  # CHANGELOG 已 commit 时 git add 是 no-op；未 commit 时一并带入 release commit
-  git add CHANGELOG.md
-  $stagedDiff = git diff --cached --name-only
-  if ($stagedDiff) {
-    git commit -m "chore: release $Version"
-  } else {
-    Write-Host "  no staged changes for release commit; tagging current HEAD" -ForegroundColor DarkGray
+function Assert-ProductionHealth($Release) {
+  Write-Host "===== [5/5] Verifying production health =====" -ForegroundColor Cyan
+  $health = Invoke-RestMethod -Uri $HealthUrl -TimeoutSec 30
+  $data = $health.data
+  if ($data.version -ne $Release.Version) {
+    throw "Production version mismatch: expected $($Release.Version), got $($data.version)"
   }
-  git tag -a $Version -m "$Version"
+  if ($data.commit -ne $Release.Commit) {
+    throw "Production commit mismatch: expected $($Release.Commit), got $($data.commit)"
+  }
+  if ($data.tag -ne $Release.Tag) {
+    throw "Production tag mismatch: expected $($Release.Tag), got $($data.tag)"
+  }
+  Write-Host "Production verified: version=$($data.version), commit=$($data.commit), tag=$($data.tag)" -ForegroundColor Green
+}
+
+Push-Location $RepoRoot
+try {
+  $version = Read-FrontendVersion
+  Assert-VersionAlignment $version
+  $release = Assert-GitReleaseReady $version -AllowDirty:$AllowDirty
+  Write-ReleaseManifest $release
+
+  Write-Host "Release: version=$($release.Version), commit=$($release.Commit), tag=$($release.Tag), dirty=$($release.Dirty)" -ForegroundColor Cyan
+
+  if ($DryRun) {
+    Write-Host "Dry run completed. No build, upload, or remote deploy was executed." -ForegroundColor Green
+    return
+  }
+
+  Invoke-Build $release
+  New-Tarball
+  Invoke-RemoteDeploy
+  Assert-ProductionHealth $release
+
+  Write-Host ''
+  Write-Host '===== Deployment completed =====' -ForegroundColor Green
+  Write-Host 'URL: https://todo.5vvvl.top' -ForegroundColor Green
+} finally {
   Pop-Location
-  Write-Host "Tag $Version created. Run 'git push --tags' to push to remote." -ForegroundColor Green
-} else {
-  Write-Host "===== [5/5] Skipped (no version specified) =====" -ForegroundColor Cyan
+  if (Test-Path $Tarball) { Remove-Item $Tarball -Force }
+  if (Test-Path $ReleaseFile) { Remove-Item $ReleaseFile -Force }
 }
-
-Write-Host ""
-Write-Host "===== 部署完成 =====" -ForegroundColor Green
-Write-Host "访问: https://todo.5vvvl.top" -ForegroundColor Green
-if ($Version) {
-  Write-Host "版本: $Version" -ForegroundColor Green
-} else {
-  Write-Host "当前版本: $currentVer" -ForegroundColor Green
-}
-
-# 清理本地 tarball
-Remove-Item $Tarball

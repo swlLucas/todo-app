@@ -15,8 +15,6 @@ import com.todo.mapper.TaskLinkMapper;
 import com.todo.mapper.TaskMapper;
 import com.todo.mapper.TaskTemplateMapper;
 import com.todo.mapper.UserMapper;
-import com.todo.mapper.UserWechatBindingMapper;
-import com.todo.mapper.UserWechatSubscriptionMapper;
 import com.todo.security.JwtUtil;
 import com.todo.security.UserAccessGuard;
 import com.todo.service.AuthService;
@@ -62,8 +60,6 @@ class AuthControllerTest {
     @MockitoBean InviteCodeMapper inviteCodeMapper;
     @MockitoBean NotificationMapper notificationMapper;
     @MockitoBean TaskTemplateMapper taskTemplateMapper;
-    @MockitoBean UserWechatBindingMapper userWechatBindingMapper;
-    @MockitoBean UserWechatSubscriptionMapper userWechatSubscriptionMapper;
 
     // ── POST /auth/register ───────────────────────────────────────────────────
 

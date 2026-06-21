@@ -37,29 +37,6 @@
         </div>
       </Transition>
 
-      <!-- 微信登录（仅微信浏览器） -->
-      <div v-if="isWeChat && wxAppId && !route.query.code" class="wx-section">
-        <button
-          type="button"
-          class="btn-wx"
-          :class="{ loading: wxLoading }"
-          :disabled="wxLoading"
-          @click="handleWechatLogin"
-        >
-          <svg class="wx-icon" viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
-            <path d="M8.691 2.188C3.891 2.188 0 5.476 0 9.53c0 2.212 1.17 4.203 3.002 5.55a.59.59 0 0 1 .213.665l-.39 1.48c-.019.07-.048.141-.048.213 0 .163.13.295.29.295a.326.326 0 0 0 .167-.054l1.903-1.114a.864.864 0 0 1 .717-.098 10.16 10.16 0 0 0 2.837.403c.276 0 .543-.027.811-.05-.857-2.578.157-4.972 1.932-6.446 1.703-1.415 3.882-1.98 5.853-1.838-.576-3.583-4.196-6.348-8.596-6.348zM5.785 5.991c.642 0 1.162.529 1.162 1.18a1.17 1.17 0 0 1-1.162 1.178A1.17 1.17 0 0 1 4.623 7.17c0-.651.52-1.18 1.162-1.18zm5.813 0c.642 0 1.162.529 1.162 1.18a1.17 1.17 0 0 1-1.162 1.178 1.17 1.17 0 0 1-1.162-1.178c0-.651.52-1.18 1.162-1.18zm5.34 2.867c-1.797-.052-3.746.512-5.28 1.786-1.72 1.428-2.687 3.72-1.78 6.22.742 2.043 2.89 3.323 4.884 3.323.384 0 .825-.05 1.214-.145a.656.656 0 0 1 .544.074l1.424.833a.242.242 0 0 0 .125.041c.121 0 .218-.1.218-.221 0-.054-.022-.107-.036-.16l-.292-1.106a.443.443 0 0 1 .16-.497C20.38 17.787 22 16.21 22 14.2c0-2.663-2.008-4.97-5.062-5.342zm-2.76 3.128c.477 0 .864.39.864.87a.867.867 0 0 1-.864.87.867.867 0 0 1-.864-.87c0-.48.387-.87.864-.87zm4.32 0c.478 0 .865.39.865.87a.867.867 0 0 1-.865.87.867.867 0 0 1-.864-.87c0-.48.387-.87.864-.87z"/>
-          </svg>
-          <span class="btn-wx-text">微信一键登录</span>
-          <span class="btn-wx-spinner"><span class="spinner-ring-wx"></span></span>
-        </button>
-        <div class="wx-divider"><span>或使用账号密码</span></div>
-      </div>
-
-      <!-- OAuth 回调加载 -->
-      <div v-if="isWeChat && route.query.code && wxLoading" class="wx-loading-msg">
-        微信登录中...
-      </div>
-
       <!-- 登录/注册 Tab -->
       <div class="tabs">
         <button
@@ -203,17 +180,12 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
-import { useRouter, RouterLink, useRoute } from 'vue-router'
+import { ref, computed, onUnmounted, watch } from 'vue'
+import { useRouter, RouterLink } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 
 const router    = useRouter()
-const route     = useRoute()
 const authStore = useAuthStore()
-
-const isWeChat  = /micromessenger/i.test(navigator.userAgent)
-const wxAppId   = import.meta.env.VITE_WX_APP_ID as string | undefined
-const wxLoading = ref(false)
 
 const mode         = ref<'login' | 'register'>('login')
 const loading      = ref(false)
@@ -245,7 +217,7 @@ function startStarfield(canvas: HTMLCanvasElement) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
   }
   resize()
-  const colors = ['226, 236, 255', '226, 236, 255', '178, 204, 255', '255, 226, 186']
+  const colors = ['198, 212, 240', '198, 212, 240', '178, 204, 255', '255, 226, 186']
   const stars = Array.from({ length: 160 }, () => {
     const depth = [0.3, 0.6, 1][Math.floor(Math.random() * 3)]
     return {
@@ -363,30 +335,6 @@ function submit() {
    .finally(() => { loading.value = false })
 }
 
-// ── 微信 OAuth ──────────────────────────────────────────
-function handleWechatLogin() {
-  if (!wxAppId) {
-    error.value = '未配置微信 AppId'
-    return
-  }
-  wxLoading.value = true
-  const redirectUri = encodeURIComponent(window.location.href.split('?')[0])
-  window.location.href = `https://open.weixin.qq.com/connect/oauth2/authorize?appid=${wxAppId}&redirect_uri=${redirectUri}&response_type=code&scope=snsapi_userinfo&state=STATE#wechat_redirect`
-}
-
-onMounted(async () => {
-  const code = route.query.code as string | undefined
-  if (!code) return
-  wxLoading.value = true
-  try {
-    await authStore.loginByWechatMp(code)
-    router.replace({ path: '/', query: {} })
-  } catch (e: unknown) {
-    error.value = e instanceof Error ? e.message : '微信登录失败'
-  } finally {
-    wxLoading.value = false
-  }
-})
 </script>
 
 <style scoped>
@@ -396,7 +344,7 @@ onMounted(async () => {
   --ac-deep:  #22d3ee;
   --ac-soft:  rgba(103, 232, 249, 0.13);
   --ac-line:  rgba(103, 232, 249, 0.45);
-  --txt:      #eef2ff;
+  --txt:      #d6deef;
   --muted:    rgba(226, 232, 255, 0.45);
   --faint:    rgba(226, 232, 255, 0.25);
   --bd:       rgba(255, 255, 255, 0.08);
@@ -517,8 +465,8 @@ onMounted(async () => {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #e0f2fe;
-  box-shadow: 0 0 14px 4px rgba(140, 190, 255, 0.5);
+  background: #cdd9ef;
+  box-shadow: 0 0 9px 3px rgba(140, 190, 255, 0.36);
   animation: core-pulse 3.5s ease-in-out infinite;
 }
 @keyframes orbit-spin     { to { transform: rotate(360deg); } }
@@ -548,7 +496,7 @@ onMounted(async () => {
   line-height: 1.15;
   letter-spacing: -0.01em;
   margin-bottom: 8px;
-  background: linear-gradient(to bottom, #ffffff, #e0f2fe 55%, rgba(125, 211, 252, 0.75));
+  background: linear-gradient(to bottom, #cdd9ef, #a9c3e8 55%, rgba(125, 211, 252, 0.7));
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -802,70 +750,6 @@ onMounted(async () => {
   transition: color 0.2s;
 }
 .card-footer a:hover { color: #a5f3fc; }
-
-/* ── 微信登录 ─────────────────────────────────── */
-.wx-section { margin-bottom: 24px; }
-
-.btn-wx {
-  width: 100%;
-  padding: 12px;
-  background: #07C160;
-  border: none;
-  border-radius: 10px;
-  font-family: var(--font-sans);
-  font-size: 13px;
-  font-weight: 400;
-  color: #fff;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  transition: background 0.2s, opacity 0.2s;
-  position: relative;
-  overflow: hidden;
-}
-.btn-wx:hover:not(:disabled) { background: #06AD56; }
-.btn-wx:disabled { opacity: 0.7; cursor: not-allowed; }
-.btn-wx.loading .btn-wx-text, .btn-wx.loading .wx-icon { opacity: 0; }
-.btn-wx.loading .btn-wx-spinner { display: flex; }
-.btn-wx-spinner {
-  display: none;
-  position: absolute; inset: 0;
-  align-items: center; justify-content: center;
-}
-.spinner-ring-wx {
-  width: 18px; height: 18px;
-  border: 2px solid rgba(255,255,255,0.3);
-  border-top-color: #fff;
-  border-radius: 50%;
-  animation: spin 0.7s linear infinite;
-}
-
-.wx-divider {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-top: 16px;
-}
-.wx-divider::before, .wx-divider::after {
-  content: '';
-  flex: 1;
-  height: 1px;
-  background: var(--bd);
-}
-.wx-divider span {
-  font-size: 11px;
-  color: var(--muted);
-  letter-spacing: 0.06em;
-}
-
-.wx-loading-msg {
-  text-align: center;
-  padding: 20px 0;
-  font-size: 14px;
-  color: var(--muted);
-}
 
 /* ── 响应式 ───────────────────────────────────── */
 @media (max-width: 480px) {

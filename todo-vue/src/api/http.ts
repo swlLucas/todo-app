@@ -93,7 +93,6 @@ export async function request<T>(
 ): Promise<T> {
   const isPublic = path.startsWith('/auth/login') || path.startsWith('/auth/register')
     || path.startsWith('/auth/forgot-password') || path.startsWith('/auth/reset-password')
-    || path.startsWith('/auth/wechat-mp-login')
   const tokens   = isPublic ? null : getTokens()
 
   if (!isPublic && !tokens) {

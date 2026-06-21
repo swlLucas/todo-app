@@ -60,6 +60,12 @@ spring:
       max-file-size: 10MB
       max-request-size: 30MB
 
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
 mybatis-plus:
   configuration:
     map-underscore-to-camel-case: true
@@ -88,13 +94,10 @@ app:
     presign-expire-seconds: 3600
   jwt:
     secret: ${JWT_SECRET}
-    access-token-expire-ms: 7200000
+    access-token-expire-ms: 900000
     refresh-token-expire-ms: 604800000
   cors:
     allowed-origins: https://5vvvl.top,https://todo.5vvvl.top
-  wechat:
-    app-id: ${WX_APP_ID}
-    app-secret: ${WX_APP_SECRET}
 
 auth:
   issuer-uri: ${AUTH_ISSUER_URI:https://todo.5vvvl.top/auth-server}

@@ -1,5 +1,7 @@
 package com.todo.security;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -16,14 +18,16 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
 
 /**
  * Validates RS256 JWTs issued by the standalone auth-server (JWKS-based).
  * Runs before the legacy HS256 JwtAuthFilter; if this filter successfully
  * authenticates, the legacy filter becomes a no-op for that request.
- * Legacy HS256 tokens (from WeChat OAuth login) silently fall through to JwtAuthFilter.
+ * Legacy HS256 tokens silently fall through to JwtAuthFilter.
  */
 @Slf4j
 @Component
@@ -33,10 +37,12 @@ public class JwksAuthFilter extends OncePerRequestFilter {
 
     private final JwtDecoder jwtDecoder;
     private final UserAccessGuard userAccessGuard;
+    private final ObjectMapper objectMapper;
 
-    public JwksAuthFilter(JwtDecoder jwtDecoder, UserAccessGuard userAccessGuard) {
+    public JwksAuthFilter(JwtDecoder jwtDecoder, UserAccessGuard userAccessGuard, ObjectMapper objectMapper) {
         this.jwtDecoder = jwtDecoder;
         this.userAccessGuard = userAccessGuard;
+        this.objectMapper = objectMapper;
     }
 
     @Override
@@ -91,13 +97,14 @@ public class JwksAuthFilter extends OncePerRequestFilter {
         return null;
     }
 
-    private static boolean looksLikeRs256(String token) {
+    private boolean looksLikeRs256(String token) {
         int firstDot = token.indexOf('.');
         if (firstDot < 0) return false;
         String header = token.substring(0, firstDot);
         try {
-            String json = new String(java.util.Base64.getUrlDecoder().decode(header));
-            return json.contains("\"RS256\"") || json.contains("RS256");
+            String json = new String(Base64.getUrlDecoder().decode(header), StandardCharsets.UTF_8);
+            JsonNode node = objectMapper.readTree(json);
+            return "RS256".equals(node.path("alg").asText(null));
         } catch (Exception e) {
             return false;
         }

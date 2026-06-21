@@ -27,13 +27,6 @@ export const useAuthStore = defineStore('auth', () => {
     tokens.value = t
   }
 
-  async function loginByWechatMp(code: string) {
-    const res = await authApi.loginByWechatMp(code)
-    const t = { accessToken: res.token.accessToken, refreshToken: res.token.refreshToken, user: res.token.user }
-    setTokens(t)
-    tokens.value = t
-  }
-
   async function logout() {
     await authApi.logout()
     clearTokens()
@@ -53,5 +46,5 @@ export const useAuthStore = defineStore('auth', () => {
     updateAvatarUrl(stored.url)
   }
 
-  return { isLoggedIn, currentUser, isAdmin, isGuest, login, register, logout, uploadAvatar, loginByWechatMp }
+  return { isLoggedIn, currentUser, isAdmin, isGuest, login, register, logout, uploadAvatar }
 })

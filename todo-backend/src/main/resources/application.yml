@@ -8,8 +8,8 @@ spring:
     name: todo-backend
 
   datasource:
-    # 默认连远程开发库 todo_db_dev（与生产 todo_db 隔离）
-    url: jdbc:postgresql://${DB_HOST:115.190.233.2}:${DB_PORT:5432}/${DB_NAME:todo_db_dev}
+    # 默认连本地开发库；远程开发库需显式设置 DB_HOST
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:todo_db_dev}
     username: ${DB_USERNAME:postgres}
     password: ${DB_PASSWORD}
     driver-class-name: org.postgresql.Driver
@@ -103,19 +103,12 @@ app:
     prefix: ${QINIU_PREFIX:todo/uploads}
   jwt:
     secret: ${JWT_SECRET:dev-jwt-secret-key-must-be-at-least-32-chars-long-for-hs256}
-    access-token-expire-ms: 7200000
+    access-token-expire-ms: 900000
     refresh-token-expire-ms: 604800000
   cors:
     allowed-origins: http://localhost:*,http://127.0.0.1:*,http://192.168.1.180:*
   registration:
     open: true   # 可被管理员通过 API 在运行时覆盖（存 Redis）
-  wechat:
-    app-id: ${WX_APP_ID:}
-    app-secret: ${WX_APP_SECRET:}
-    # 公众号服务器配置 token（用于消息回调签名验证）
-    mp-token: ${WX_MP_TOKEN:}
-    # 公众号模板消息 ID（任务提醒）
-    mp-reminder-template-id: ${WX_MP_REMINDER_TEMPLATE_ID:}
 
 auth:
   issuer-uri: ${AUTH_ISSUER_URI:http://localhost:9000}

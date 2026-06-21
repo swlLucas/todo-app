@@ -1,4 +1,4 @@
-// polyfill: Object.hasOwn (ES2022) — WeChat WebView 兼容
+// polyfill: Object.hasOwn (ES2022)
 if (!(Object as any).hasOwn) {
   (Object as any).hasOwn = (obj: object, prop: PropertyKey) => Object.prototype.hasOwnProperty.call(obj, prop)
 }

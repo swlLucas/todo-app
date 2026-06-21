@@ -26,11 +26,21 @@ public class HealthController {
     @GetMapping("/health")
     public ApiResponse<Map<String, Object>> health() {
         BuildProperties bp = buildPropertiesProvider.getIfAvailable();
-        String version = bp != null ? bp.getVersion() : "dev";
         return ApiResponse.success(Map.of(
                 "status", "UP",
                 "timestamp", System.currentTimeMillis(),
-                "version", version
+                "version", bp != null ? bp.getVersion() : "dev",
+                "commit", getBuildValue(bp, "commit"),
+                "tag", getBuildValue(bp, "tag"),
+                "buildTime", bp != null && bp.getTime() != null ? bp.getTime().toString() : "dev"
         ));
+    }
+
+    private String getBuildValue(BuildProperties buildProperties, String key) {
+        if (buildProperties == null) {
+            return "dev";
+        }
+        String value = buildProperties.get(key);
+        return value == null || value.isBlank() ? "dev" : value;
     }
 }

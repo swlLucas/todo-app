@@ -52,46 +52,16 @@
           </form>
         </section>
 
-        <section class="panel">
-          <div class="panel-title">
-            <i class="bi bi-wechat"></i>
-            <span>微信绑定</span>
-          </div>
-          <div v-if="wechatLoading" class="muted">正在读取绑定状态...</div>
-          <div v-else class="stack">
-            <div class="binding-state" :class="{ bound: wechatStatus?.bound }">
-              <i :class="wechatStatus?.bound ? 'bi bi-check-circle' : 'bi bi-link-45deg'"></i>
-              <span>{{ wechatStatus?.bound ? `已绑定 ${wechatStatus.nickname || '微信账号'}` : '尚未绑定微信账号' }}</span>
-            </div>
-            <label v-if="!wechatStatus?.bound">
-              <span>微信授权 code</span>
-              <input v-model="wechatCode" class="form-control" placeholder="从微信授权回调复制 code" />
-            </label>
-            <div class="d-flex gap-2 flex-wrap">
-              <button v-if="!wechatStatus?.bound" class="btn btn-outline-dark" :disabled="wechatSaving || !wechatCode" @click="bindWechat">
-                绑定微信
-              </button>
-              <button v-else class="btn btn-outline-danger" :disabled="wechatSaving" @click="unbindWechat">
-                解除绑定
-              </button>
-              <button class="btn btn-outline-dark" :disabled="wechatLoading" @click="loadWechatStatus">
-                刷新
-              </button>
-            </div>
-            <p v-if="wechatMsg" class="message" :class="{ error: wechatError }">{{ wechatMsg }}</p>
-          </div>
-        </section>
       </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { authApi } from '@/api/auth'
 import { useAuthStore } from '@/stores/auth'
-import type { WechatBindingStatus } from '@/types'
 
 const router = useRouter()
 const authStore = useAuthStore()
@@ -102,13 +72,6 @@ const confirmPassword = ref('')
 const passwordSaving = ref(false)
 const passwordMsg = ref('')
 const passwordError = ref(false)
-
-const wechatStatus = ref<WechatBindingStatus | null>(null)
-const wechatLoading = ref(false)
-const wechatSaving = ref(false)
-const wechatCode = ref('')
-const wechatMsg = ref('')
-const wechatError = ref(false)
 
 const initials = computed(() => (authStore.currentUser?.username || '?').charAt(0).toUpperCase())
 
@@ -146,55 +109,6 @@ async function submitPassword() {
   }
 }
 
-async function loadWechatStatus() {
-  wechatLoading.value = true
-  wechatMsg.value = ''
-  wechatError.value = false
-  try {
-    wechatStatus.value = await authApi.wechatBindingStatus()
-  } catch (e) {
-    wechatError.value = true
-    wechatMsg.value = e instanceof Error ? e.message : '读取绑定状态失败'
-  } finally {
-    wechatLoading.value = false
-  }
-}
-
-async function bindWechat() {
-  wechatSaving.value = true
-  wechatMsg.value = ''
-  wechatError.value = false
-  try {
-    await authApi.bindWechat(wechatCode.value)
-    wechatCode.value = ''
-    wechatMsg.value = '微信已绑定'
-    await loadWechatStatus()
-  } catch (e) {
-    wechatError.value = true
-    wechatMsg.value = e instanceof Error ? e.message : '绑定失败'
-  } finally {
-    wechatSaving.value = false
-  }
-}
-
-async function unbindWechat() {
-  if (!confirm('确定解除当前微信绑定？')) return
-  wechatSaving.value = true
-  wechatMsg.value = ''
-  wechatError.value = false
-  try {
-    await authApi.unbindWechat()
-    wechatMsg.value = '微信已解绑'
-    await loadWechatStatus()
-  } catch (e) {
-    wechatError.value = true
-    wechatMsg.value = e instanceof Error ? e.message : '解绑失败'
-  } finally {
-    wechatSaving.value = false
-  }
-}
-
-onMounted(loadWechatStatus)
 </script>
 
 <style scoped>
@@ -287,18 +201,6 @@ label span {
   margin-bottom: 6px;
   color: var(--ink-2);
   font-size: 12px;
-}
-
-.binding-state {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--ink-2);
-  font-size: 14px;
-}
-
-.binding-state.bound {
-  color: var(--accent);
 }
 
 .message {

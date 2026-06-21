@@ -56,11 +56,11 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                 // auth 公开端点（guest 也可以登出/刷新）
                 .requestMatchers(HttpMethod.POST, "/auth/register", "/auth/login", "/auth/refresh", "/auth/logout",
-                        "/auth/forgot-password", "/auth/reset-password", "/auth/wechat-login", "/auth/wechat-mp-login").permitAll()
+                        "/auth/forgot-password", "/auth/reset-password").permitAll()
                 .requestMatchers("/health").permitAll()
-                // WeChat 服务器回调（签名验证，不需要 JWT）
-                .requestMatchers(HttpMethod.GET, "/wechat/callback").permitAll()
-                .requestMatchers(HttpMethod.POST, "/wechat/callback").permitAll()
+                // Retired WeChat routes are intentionally unauthenticated so missing handlers return 404.
+                .requestMatchers("/auth/wechat-login", "/auth/wechat-mp-login", "/auth/wechat-bind",
+                        "/auth/wechat-unbind", "/auth/wechat/binding-status", "/wechat/callback").permitAll()
                 // SpringDoc OpenAPI
                 .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                 // SSE 连接通过 token 查询参数自行校验

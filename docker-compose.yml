@@ -80,10 +80,6 @@ services:
       OSS_ACCESS_KEY: ${OSS_ACCESS_KEY:?OSS_ACCESS_KEY is required}
       OSS_SECRET_KEY: ${OSS_SECRET_KEY:?OSS_SECRET_KEY is required}
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?RABBITMQ_PASSWORD is required}
-      WX_APP_ID: ${WX_APP_ID:-}
-      WX_APP_SECRET: ${WX_APP_SECRET:-}
-      WX_MP_TOKEN: ${WX_MP_TOKEN:?WX_MP_TOKEN is required}
-      WX_MP_REMINDER_TEMPLATE_ID: ${WX_MP_REMINDER_TEMPLATE_ID:-}
       AUTH_ISSUER_URI: ${AUTH_ISSUER_URI:-https://todo.5vvvl.top/auth-server}
       FRONTEND_BASE_URL: ${FRONTEND_BASE_URL:-https://todo.5vvvl.top}
       FLYWAY_ENABLED: ${FLYWAY_ENABLED:-true}
@@ -112,7 +108,7 @@ services:
     container_name: todo-frontend
     restart: unless-stopped
     ports:
-      - "3000:80"
+      - "127.0.0.1:3000:80"
     depends_on:
       backend:
         condition: service_healthy

@@ -38,12 +38,6 @@ export interface ForgotPasswordResponse {
   resetUrl?: string
 }
 
-export interface WechatBindingStatus {
-  bound: boolean
-  nickname?: string
-  avatarUrl?: string
-}
-
 // ======= 子任务 =======
 export interface SubTask {
   id: number

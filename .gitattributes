@@ -1,0 +1,4 @@
+*.sh text eol=lf
+deploy.sh text eol=lf
+create-auth-db.sh text eol=lf
+restore-drill.sh text eol=lf

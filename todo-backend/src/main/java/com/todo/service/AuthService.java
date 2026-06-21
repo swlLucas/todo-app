@@ -2,15 +2,11 @@ package com.todo.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.todo.dto.AuthDto;
-import com.todo.dto.WechatDto;
-import com.todo.dto.WechatMpDto;
 import com.todo.entity.User;
-import com.todo.entity.UserWechatBinding;
 import com.todo.exception.BusinessException;
 import com.todo.exception.NotFoundException;
 import com.todo.exception.UnauthorizedException;
 import com.todo.mapper.UserMapper;
-import com.todo.mapper.UserWechatBindingMapper;
 import com.todo.security.JwtUtil;
 import io.jsonwebtoken.Claims;
 import lombok.RequiredArgsConstructor;
@@ -32,13 +28,11 @@ import java.util.function.Supplier;
 public class AuthService {
 
     private final UserMapper userMapper;
-    private final UserWechatBindingMapper wechatBindingMapper;
     private final PasswordEncoder passwordEncoder;
     private final JwtUtil jwtUtil;
     private final StringRedisTemplate redis;
     private final InviteCodeService inviteCodeService;
     private final AuditService auditService;
-    private final WechatApiService wechatApiService;
     private final MailService mailService;
 
     public static final String REFRESH_KEY           = "auth:refresh:";
@@ -262,189 +256,6 @@ public class AuthService {
                         .set(User::getPassword, passwordEncoder.encode(req.getNewPassword())));
         redis.delete(REFRESH_KEY + userId);
         auditService.log(userId, user.getUsername(), "CHANGE_PASSWORD", "USER", userId, null, null);
-    }
-
-    /**
-     * 微信小程序登录：code 换 openid → 查找或创建用户 → 签发 JWT。
-     * 首次登录自动创建账号，后续可在"我的"页面补充邮箱密码以支持 Web 登录。
-     */
-    @Transactional
-    public WechatDto.LoginResponse loginByWechat(String code, String nickname, String avatarUrl) {
-        WechatApiService.WechatSession session = wechatApiService.code2Session(code);
-        return loginByWechatOpenid(session.openid(), "miniprogram",
-                nickname, avatarUrl, session.unionid());
-    }
-
-    /**
-     * 公众号网页授权登录：code 换 access_token + openid → 查找或创建用户 → 签发 JWT。
-     */
-    @Transactional
-    public WechatMpDto.LoginResponse loginByWechatMp(String code) {
-        WechatApiService.WechatMpToken mpToken = wechatApiService.mpCode2Token(code);
-
-        // 尝试获取用户信息（需要 snsapi_userinfo scope）
-        String nickname = null;
-        String avatarUrl = null;
-        try {
-            WechatApiService.WechatMpUserInfo userInfo =
-                    wechatApiService.getMpUserInfo(mpToken.accessToken(), mpToken.openid());
-            if (userInfo != null) {
-                nickname = userInfo.nickname();
-                avatarUrl = userInfo.avatarUrl();
-            }
-        } catch (Exception e) {
-            log.debug("WeChat MP userinfo not available (likely snsapi_base scope): {}", e.getMessage());
-        }
-
-        WechatDto.LoginResponse miniResp = loginByWechatOpenid(
-                mpToken.openid(), "mp", nickname, avatarUrl, null);
-
-        return new WechatMpDto.LoginResponse(
-                miniResp.getToken(), miniResp.isNewUser(), nickname, avatarUrl);
-    }
-
-    /**
-     * 核心方法：根据 openid + appType 查找或创建用户，签发 JWT。
-     */
-    private WechatDto.LoginResponse loginByWechatOpenid(
-            String openid, String appType, String nickname, String avatarUrl, String unionid) {
-
-        // 查找已有的微信绑定（按 openid + appType 匹配）
-        UserWechatBinding binding = wechatBindingMapper.selectOne(
-                new LambdaQueryWrapper<UserWechatBinding>()
-                        .eq(UserWechatBinding::getOpenid, openid)
-                        .eq(UserWechatBinding::getAppType, appType));
-
-        if (binding != null) {
-            User user = userMapper.selectById(binding.getUserId());
-            if (user == null) {
-                // 绑定记录指向的用户已被删除，清理脏数据
-                wechatBindingMapper.deleteById(binding.getId());
-                throw new BusinessException("关联账号异常，请重新登录");
-            }
-            if (user.getEnabled() != null && !user.getEnabled()) {
-                throw new UnauthorizedException("账户已被禁用，请联系管理员");
-            }
-            // 更新微信昵称和头像（如果提供了新值）
-            if (nickname != null || avatarUrl != null) {
-                boolean needUpdate = false;
-                if (nickname != null && !nickname.equals(binding.getNickname())) {
-                    binding.setNickname(nickname);
-                    needUpdate = true;
-                }
-                if (avatarUrl != null && !avatarUrl.equals(binding.getAvatarUrl())) {
-                    binding.setAvatarUrl(avatarUrl);
-                    needUpdate = true;
-                }
-                if (needUpdate) {
-                    wechatBindingMapper.updateById(binding);
-                }
-            }
-            auditService.log(user.getId(), user.getUsername(), "WECHAT_LOGIN", "USER", user.getId(), null, null);
-            return new WechatDto.LoginResponse(issueTokens(user), false, false);
-        }
-
-        // 新用户：自动创建账号
-        String generatedUsername = "wx_" + openid.substring(Math.max(0, openid.length() - 12));
-        // 确保用户名唯一
-        int suffix = 1;
-        String username = generatedUsername;
-        while (userMapper.selectCount(new LambdaQueryWrapper<User>().eq(User::getUsername, username)) > 0) {
-            username = generatedUsername + suffix;
-            suffix++;
-        }
-
-        User user = User.builder()
-                .username(username)
-                .email(null)  // 微信用户初始无邮箱
-                .password(passwordEncoder.encode(UUID.randomUUID().toString())) // 随机密码，防止空密码登录
-                .role("user")
-                .avatarUrl(avatarUrl)
-                .build();
-        userMapper.insert(user);
-
-        UserWechatBinding newBinding = UserWechatBinding.builder()
-                .userId(user.getId())
-                .openid(openid)
-                .appType(appType)
-                .unionid(unionid)
-                .nickname(nickname)
-                .avatarUrl(avatarUrl)
-                .build();
-        wechatBindingMapper.insert(newBinding);
-
-        log.info("New user registered via WeChat {}: {} (openid={})", appType, username, openid);
-        auditService.log(user.getId(), username, "WECHAT_REGISTER", "USER", user.getId(), null, null);
-        return new WechatDto.LoginResponse(issueTokens(user), true, false);
-    }
-
-    /**
-     * 已登录用户绑定微信：将当前账号与微信 openid 关联。
-     */
-    @Transactional
-    public void bindWechat(Long userId, String code) {
-        User user = userMapper.selectById(userId);
-        if (user == null) throw new NotFoundException("用户不存在");
-
-        // 检查是否已绑定
-        if (wechatBindingMapper.selectCount(
-                new LambdaQueryWrapper<UserWechatBinding>().eq(UserWechatBinding::getUserId, userId)) > 0) {
-            throw new BusinessException("账号已绑定微信，请先解绑");
-        }
-
-        WechatApiService.WechatSession session = wechatApiService.code2Session(code);
-
-        // 检查 openid 是否已被其他账号绑定
-        if (wechatBindingMapper.selectCount(
-                new LambdaQueryWrapper<UserWechatBinding>().eq(UserWechatBinding::getOpenid, session.openid())) > 0) {
-            throw new BusinessException("该微信已绑定其他账号");
-        }
-
-        UserWechatBinding binding = UserWechatBinding.builder()
-                .userId(userId)
-                .openid(session.openid())
-                .appType("miniprogram")
-                .unionid(session.unionid())
-                .build();
-        wechatBindingMapper.insert(binding);
-
-        // 如果用户还没有头像，尝试同步微信头像
-        if (user.getAvatarUrl() == null || user.getAvatarUrl().isBlank()) {
-            // 头像需由前端通过 wx.getUserProfile 获取后单独上传，此处仅记录绑定关系
-        }
-
-        log.info("User {} bound WeChat: openid={}", user.getUsername(), session.openid());
-        auditService.log(userId, user.getUsername(), "WECHAT_BIND", "USER", userId, null, null);
-    }
-
-    /**
-     * 解绑微信：删除绑定记录，不影响用户账号。
-     */
-    @Transactional
-    public void unbindWechat(Long userId) {
-        User user = userMapper.selectById(userId);
-        if (user == null) throw new NotFoundException("用户不存在");
-
-        int deleted = wechatBindingMapper.delete(
-                new LambdaQueryWrapper<UserWechatBinding>().eq(UserWechatBinding::getUserId, userId));
-        if (deleted == 0) {
-            throw new BusinessException("账号未绑定微信");
-        }
-
-        log.info("User {} unbound WeChat", user.getUsername());
-        auditService.log(userId, user.getUsername(), "WECHAT_UNBIND", "USER", userId, null, null);
-    }
-
-    /**
-     * 查询当前用户的微信绑定状态。
-     */
-    public WechatDto.BindingStatus getBindingStatus(Long userId) {
-        UserWechatBinding binding = wechatBindingMapper.selectOne(
-                new LambdaQueryWrapper<UserWechatBinding>().eq(UserWechatBinding::getUserId, userId));
-        if (binding == null) {
-            return new WechatDto.BindingStatus(false, null, null);
-        }
-        return new WechatDto.BindingStatus(true, binding.getNickname(), binding.getAvatarUrl());
     }
 
     private AuthDto.TokenResponse issueTokens(User user) {

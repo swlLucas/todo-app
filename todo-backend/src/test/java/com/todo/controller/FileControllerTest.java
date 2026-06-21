@@ -57,8 +57,6 @@ class FileControllerTest {
     @MockitoBean InviteCodeMapper inviteCodeMapper;
     @MockitoBean NotificationMapper notificationMapper;
     @MockitoBean TaskTemplateMapper taskTemplateMapper;
-    @MockitoBean UserWechatBindingMapper userWechatBindingMapper;
-    @MockitoBean UserWechatSubscriptionMapper userWechatSubscriptionMapper;
 
     @Test
     @WithMockUser(roles = "USER")
