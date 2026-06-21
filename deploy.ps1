@@ -99,7 +99,7 @@ function Write-ReleaseManifest($Release) {
     "dirty=$($Release.Dirty.ToString().ToLowerInvariant())"
     "commitVerifiedByPackager=$($Release.Verified.ToString().ToLowerInvariant())"
   )
-  Set-Content -Path $ReleaseFile -Value $content -Encoding ascii
+  [System.IO.File]::WriteAllText($ReleaseFile, (($content -join "`n") + "`n"), [System.Text.Encoding]::ASCII)
 }
 
 function Invoke-Build($Release) {

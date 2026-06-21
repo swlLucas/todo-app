@@ -16,7 +16,7 @@ RELEASE_FILE="$SCRIPT_DIR/RELEASE.txt"
 
 read_release_value() {
   local key="$1"
-  grep -E "^${key}=" "$RELEASE_FILE" | head -n 1 | cut -d= -f2-
+  grep -E "^${key}=" "$RELEASE_FILE" | head -n 1 | cut -d= -f2- | tr -d '\r'
 }
 
 if [ ! -f "$RELEASE_FILE" ]; then
