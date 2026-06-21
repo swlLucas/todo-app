@@ -84,3 +84,69 @@
 5. 验收：`curl https://todo.5vvvl.top/api/health` 返回 `version=5.2.0` + 正确 `commit`/`tag`/`buildTime`，三处版本一致，脏树/无 tag 被拒。
 
 完成并回填后 Claude 复核置 `已完成`。
+
+## 第 2 轮收口部署结果（Codex，2026-06-21，状态置「待review」）
+
+### 修复内容
+
+- `scripts/prepare-release.ps1`：`Update-PomVersion` 改为 UTF-8 no BOM 文本读取 + regex 只替换项目 `<version>`，不再用 `[xml] ... Save()` 全量回写；已恢复 `todo-backend/pom.xml` 中被腐蚀的中文注释。
+- `.gitattributes`：新增 `*.sh text eol=lf`，覆盖 `deploy.sh`、`create-auth-db.sh`、`restore-drill.sh`，避免 `core.autocrlf=true` 下 shell 脚本 checkout 成 CRLF。
+- `CHANGELOG.md`：恢复 UTF-8 正文，并把 `v5.2.0` 文案改为微信退役 + 生产追溯治理 + 安全/登录收口的真实发布说明。
+- `deploy.ps1`：`commitVerifiedByPackager` 仅在工作区干净、tag 存在且 tag 指向 HEAD 时为 `true`；`RELEASE.txt` 改为 LF 写出。
+- `deploy.sh`：读取 `RELEASE.txt` 时去掉 `\r`，兼容历史/Windows 生成的 CRLF manifest。
+
+### 提交与版本
+
+- 主发布提交：`2f49ccb`（微信退役、安全/登录/治理全部在产改动）
+- 部署链补丁：`909ad0c`（RELEASE manifest LF + CRLF 兼容）
+- tag：`v5.2.0`，当前指向 `909ad0c8a5f7a07641fa76991e28f93f3893db4e`
+- 已 push：`main` 与 `v5.2.0`
+
+### 本地验证
+
+- `scripts/prepare-release.ps1 -Version 5.2.0`：通过；POM 与 CHANGELOG 未再出现 mojibake。
+- `mvn test`：125 tests，0 failures，0 errors。
+- `npm run build`：通过；仅保留 Vite/legacy/chunk 体积警告。
+- `deploy.ps1 -DryRun`：
+  - dirty 工作区时拒绝部署：`Refusing deploy from dirty working tree...`
+  - commit+tag 后通过，输出 `version=5.2.0, commit=909ad0c..., tag=v5.2.0, dirty=False`
+
+### 生产部署与验收
+
+- 部署命令：`.\deploy.ps1`
+- 部署链路：本地构建后端/前端 → 打包 tarball → 上传 `/usr/todo` → 远端 `deploy.sh` 备份生产库并重建 Docker。
+- 生产库上线前快照：
+  - `users=1, max_created_at=2026-05-10 15:36:01.350373`
+  - `tasks=43, max_created_at=2026-06-16 12:37:39.793546`
+  - `audit_logs=135, max_created_at=2026-06-16 12:37:39.882819`
+- 备份文件：`/usr/todo/backups/postgres/todo_db_20260621_131426.backup`
+- 远端 `RELEASE.txt`：
+
+```text
+version=5.2.0
+commit=909ad0c8a5f7a07641fa76991e28f93f3893db4e
+tag=v5.2.0
+dirty=false
+commitVerifiedByPackager=true
+```
+
+- 生产 health：
+
+```json
+{
+  "code": 200,
+  "message": "ok",
+  "data": {
+    "version": "5.2.0",
+    "commit": "909ad0c8a5f7a07641fa76991e28f93f3893db4e",
+    "tag": "v5.2.0",
+    "status": "UP"
+  }
+}
+```
+
+- `docker compose ps`：`todo-backend`、`todo-frontend`、`todo-postgres`、`todo-redis`、`todo-rabbitmq` 均 running/healthy（frontend running）。
+
+### 结论
+
+验收项已闭环：生产 health / package version / git tag 三处一致；部署日志与 `RELEASE.txt` 可追溯到唯一 commit；脏树部署默认拒绝；本次部署也同时把微信退役、安全加固、登录页柔化三个已完成 spec 的代码真实上线。
