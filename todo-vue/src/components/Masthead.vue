@@ -7,6 +7,7 @@
     </RouterLink>
 
     <div class="nav-links">
+      <RouterLink to="/random-pick" class="nav-btn" title="随机"><i class="bi bi-shuffle"></i><span>随机</span></RouterLink>
       <RouterLink to="/" class="nav-btn" title="任务"><i class="bi bi-list-check"></i><span>任务</span></RouterLink>
       <RouterLink to="/calendar" class="nav-btn" title="日历"><i class="bi bi-calendar3"></i><span>日历</span></RouterLink>
       <RouterLink to="/stats" class="nav-btn" title="统计"><i class="bi bi-bar-chart"></i><span>统计</span></RouterLink>
@@ -236,7 +237,7 @@ const dateStr = computed(() =>
   .nav-links {
     order: 3;
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     width: 100%;
     flex: 0 0 100%;
     gap: 4px;

@@ -2,7 +2,7 @@
 
 ## 项目概览
 
-功能完整的 Todo 应用，支持任务管理、番茄钟（冰淇淋）、关联番剧追踪、运动记录（卡路里/时长）、文件上传（OSS）、标签系统、子任务、模板、数据导入导出、管理后台、SSE 实时推送、审计日志、RabbitMQ 异步消息、SSE 通知、密码重置、全文搜索、OpenAPI 文档（SpringDoc + Swagger UI）、前端 TypeScript 类型自动生成。
+功能完整的 Todo 应用，支持任务管理、番茄钟（冰淇淋）、关联番剧追踪、运动记录（卡路里/时长）、文件上传（OSS）、标签系统、子任务、模板、随机番号池、数据导入导出、管理后台、SSE 实时推送、审计日志、RabbitMQ 异步消息、SSE 通知、密码重置、全文搜索、OpenAPI 文档（SpringDoc + Swagger UI）、前端 TypeScript 类型自动生成。
 
 ## 协作约定
 
@@ -72,6 +72,7 @@ todo-v4.1/
 ├── upgrade-v4.5.sql                   # 运动类型分类（tasks/task_templates.sport_type）
 ├── upgrade-v5.0-auth-server.sql       # 接入独立 auth-server 的用户 ID 映射/本地 users projection 迁移
 ├── upgrade-v5.2-drop-wechat.sql       # 微信退役：僵尸用户软禁用 + 删除微信表
+├── upgrade-v5.3-random-pick.sql       # 随机番号池（random_pick_items）
 │
 ├── todo-backend/                      # Spring Boot 后端
 │   ├── Dockerfile                     # 多阶段构建→生产镜像
@@ -101,6 +102,7 @@ todo-v4.1/
 │       │   ├── AuditController.java
 │       │   ├── SseController.java    # SSE 实时推送
 │       │   ├── NotificationController.java
+│       │   ├── RandomPickController.java # 随机番号池：保存/随机/刷新
 │       │   └── HealthController.java # /health 健康检查
 │       ├── security/
 │       │   ├── JwksAuthFilter.java    # 校验独立 auth-server 签发的 RS256 JWT（JWKS）
@@ -118,6 +120,7 @@ todo-v4.1/
 │       │   ├── TaskTemplate.java
 │       │   ├── AuditLog.java
 │       │   ├── InviteCode.java
+│       │   ├── RandomPickItem.java
 │       │   └── Notification.java
 │       ├── dto/                       # 请求/响应 DTO
 │       ├── mapper/                    # MyBatis-Plus Mapper 接口
@@ -249,6 +252,12 @@ todo-v4.1/
   - `TASK_REMINDER` → 蓝色，`TASK_COMPLETED` → 绿色，`SYSTEM` → 紫色，`BULK_ACTION` → 橙色，默认灰色
   - 使用 Bootstrap Icons：`bi-alarm`/`bi-check-circle`/`bi-info-circle`/`bi-list-task`/`bi-bell`
 
+### 10. 随机番号池（v5.3）
+- **后端**：`RandomPickController` + `RandomPickService` + `RandomPickItemMapper`，接口前缀 `/random-picks`。
+- **数据表**：`random_pick_items(user_id, code, picked, created_at, updated_at)`，`user_id + code` 唯一；随机后把 `picked=true`，刷新池子把当前用户所有记录重置为未抽取。
+- **解析规则**：输入用顿号 `、` 为主分隔，也兼容英文/中文逗号和空白；番号统一转大写并校验 `^[A-Z]+-[0-9]+$`，如 `SSNI-671`。
+- **前端**：`/random-pick` 页面，`api/randomPick.ts` 调用保存、随机、刷新和列表接口；Masthead 提供“随机”入口。
+
 ## 代码规范检查清单（Karpathy Guidelines）
 
 ### 1. 先思考再编码
@@ -282,16 +291,16 @@ todo-v4.1/
 | 模块 | 类型 | 用例数 |
 |------|------|--------|
 | AuthController | `@WebMvcTest` + MockMvc | 11 |
-| AuthService | Mockito | 12 |
+| AuthService | Mockito | 13 |
 | AdminController | `@WebMvcTest` | 6 |
 | AdminService | Mockito | 7 |
 | TaskController | `@WebMvcTest` | 25 |
-| TaskService | Mockito + MyBatis-Plus init | 45 |
-| FileStorageService | Mockito | 16 |
-| FileController | `@WebMvcTest` | 7 |
+| TaskMutationService | Mockito + MyBatis-Plus init | 35 |
+| TaskQueryService | Mockito + MyBatis-Plus init | 15 |
+| FileController | `@WebMvcTest` | 8 |
 | SecurityUtils | Mockito | 5 |
-| OpenApiGenerator | `@SpringBootTest` + H2 | 1 (生成 openapi.json) |
-| **合计** | | **135** |
+| RandomPickService | Mockito | 4 |
+| **合计** | | **129** |
 
 ### 尚未覆盖的模块
 Stats、Anime、Tag、Template、Data、SubTask、Notification、Sse 模块暂无测试，待后续补充。

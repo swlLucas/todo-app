@@ -56,6 +56,7 @@ class FileControllerTest {
     @MockitoBean FileObjectMapper fileObjectMapper;
     @MockitoBean InviteCodeMapper inviteCodeMapper;
     @MockitoBean NotificationMapper notificationMapper;
+    @MockitoBean RandomPickItemMapper randomPickItemMapper;
     @MockitoBean TaskTemplateMapper taskTemplateMapper;
 
     @Test

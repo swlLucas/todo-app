@@ -225,6 +225,38 @@ export type BulkActionResponse = {
     affected?: number;
 };
 
+export type ApiResponsePoolResponse = {
+    code?: number;
+    message?: string;
+    data?: PoolResponse;
+};
+
+export type PoolResponse = {
+    items?: Array<RandomPickItem>;
+    total?: number;
+    remaining?: number;
+};
+
+export type RandomPickItem = {
+    id?: number;
+    userId?: number;
+    code?: string;
+    picked?: boolean;
+    createdAt?: string;
+    updatedAt?: string;
+};
+
+export type ApiResponsePickResponse = {
+    code?: number;
+    message?: string;
+    data?: PickResponse;
+};
+
+export type PickResponse = {
+    item?: RandomPickItem;
+    remaining?: number;
+};
+
 export type ApiResponseStoredFile = {
     code?: number;
     message?: string;
@@ -1206,6 +1238,70 @@ export type Create3Responses = {
 
 export type Create3Response = Create3Responses[keyof Create3Responses];
 
+export type List3Data = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/random-picks';
+};
+
+export type List3Responses = {
+    /**
+     * OK
+     */
+    200: ApiResponsePoolResponse;
+};
+
+export type List3Response = List3Responses[keyof List3Responses];
+
+export type SaveData = {
+    body: SaveRequest;
+    path?: never;
+    query?: never;
+    url: '/random-picks';
+};
+
+export type SaveResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponsePoolResponse;
+};
+
+export type SaveResponse = SaveResponses[keyof SaveResponses];
+
+export type RefreshData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/random-picks/refresh';
+};
+
+export type RefreshResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponsePoolResponse;
+};
+
+export type RefreshResponse = RefreshResponses[keyof RefreshResponses];
+
+export type PickData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/random-picks/pick';
+};
+
+export type PickResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponsePickResponse;
+};
+
+export type PickResponse2 = PickResponses[keyof PickResponses];
+
 export type UploadData = {
     body?: {
         file: Blob | File;
@@ -1306,21 +1402,21 @@ export type RegisterResponses = {
 
 export type RegisterResponse = RegisterResponses[keyof RegisterResponses];
 
-export type RefreshData = {
+export type Refresh1Data = {
     body: RefreshRequest;
     path?: never;
     query?: never;
     url: '/auth/refresh';
 };
 
-export type RefreshResponses = {
+export type Refresh1Responses = {
     /**
      * OK
      */
     200: ApiResponseTokenResponse;
 };
 
-export type RefreshResponse = RefreshResponses[keyof RefreshResponses];
+export type Refresh1Response = Refresh1Responses[keyof Refresh1Responses];
 
 export type LogoutData = {
     body?: never;
@@ -1386,21 +1482,21 @@ export type ChangePasswordResponses = {
 
 export type ChangePasswordResponse = ChangePasswordResponses[keyof ChangePasswordResponses];
 
-export type List3Data = {
+export type List4Data = {
     body?: never;
     path?: never;
     query?: never;
     url: '/animes';
 };
 
-export type List3Responses = {
+export type List4Responses = {
     /**
      * OK
      */
     200: ApiResponseGroupedByWeekday;
 };
 
-export type List3Response = List3Responses[keyof List3Responses];
+export type List4Response = List4Responses[keyof List4Responses];
 
 export type Create4Data = {
     body: SaveRequest;
@@ -1833,21 +1929,21 @@ export type StreamResponses = {
 
 export type StreamResponse = StreamResponses[keyof StreamResponses];
 
-export type List4Data = {
+export type List5Data = {
     body?: never;
     path?: never;
     query?: never;
     url: '/notifications';
 };
 
-export type List4Responses = {
+export type List5Responses = {
     /**
      * OK
      */
     200: ApiResponseListNotification;
 };
 
-export type List4Response = List4Responses[keyof List4Responses];
+export type List5Response = List5Responses[keyof List5Responses];
 
 export type UnreadCountData = {
     body?: never;
@@ -1981,21 +2077,21 @@ export type ListUsersResponses = {
 
 export type ListUsersResponse = ListUsersResponses[keyof ListUsersResponses];
 
-export type List5Data = {
+export type List6Data = {
     body?: never;
     path?: never;
     query?: never;
     url: '/admin/invite-codes';
 };
 
-export type List5Responses = {
+export type List6Responses = {
     /**
      * OK
      */
     200: ApiResponseListCodeInfo;
 };
 
-export type List5Response = List5Responses[keyof List5Responses];
+export type List6Response = List6Responses[keyof List6Responses];
 
 export type Dashboard1Data = {
     body?: never;
@@ -2013,7 +2109,7 @@ export type Dashboard1Responses = {
 
 export type Dashboard1Response = Dashboard1Responses[keyof Dashboard1Responses];
 
-export type List6Data = {
+export type List7Data = {
     body?: never;
     path?: never;
     query?: {
@@ -2025,14 +2121,14 @@ export type List6Data = {
     url: '/admin/audit-logs';
 };
 
-export type List6Responses = {
+export type List7Responses = {
     /**
      * OK
      */
     200: ApiResponsePageAuditLog;
 };
 
-export type List6Response = List6Responses[keyof List6Responses];
+export type List7Response = List7Responses[keyof List7Responses];
 
 export type PurgeTrashData = {
     body?: never;

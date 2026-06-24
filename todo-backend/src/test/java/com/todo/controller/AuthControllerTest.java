@@ -8,6 +8,7 @@ import com.todo.mapper.AuditLogMapper;
 import com.todo.mapper.FileObjectMapper;
 import com.todo.mapper.InviteCodeMapper;
 import com.todo.mapper.NotificationMapper;
+import com.todo.mapper.RandomPickItemMapper;
 import com.todo.mapper.SubTaskMapper;
 import com.todo.mapper.TagMapper;
 import com.todo.mapper.TaskImageMapper;
@@ -59,6 +60,7 @@ class AuthControllerTest {
     @MockitoBean FileObjectMapper fileObjectMapper;
     @MockitoBean InviteCodeMapper inviteCodeMapper;
     @MockitoBean NotificationMapper notificationMapper;
+    @MockitoBean RandomPickItemMapper randomPickItemMapper;
     @MockitoBean TaskTemplateMapper taskTemplateMapper;
 
     // ── POST /auth/register ───────────────────────────────────────────────────

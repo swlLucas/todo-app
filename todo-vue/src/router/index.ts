@@ -41,6 +41,12 @@ const router = createRouter({
       meta: { requiresAuth: true }
     },
     {
+      path: '/random-pick',
+      name: 'random-pick',
+      component: () => import('@/views/RandomPickView.vue'),
+      meta: { requiresAuth: true }
+    },
+    {
       path: '/stats',
       name: 'stats',
       component: () => import('@/views/StatsView.vue'),

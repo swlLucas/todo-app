@@ -2,7 +2,7 @@
 
 import type { Client, Options as Options2, TDataShape } from './client';
 import { client } from './client.gen';
-import type { AddAsTaskData, AddAsTaskResponses, BroadcastData, BroadcastResponses, BulkData, BulkResponses, ChangePasswordData, ChangePasswordResponses, ClearCompletedData, ClearCompletedResponses, CopyData, CopyResponses, Create1Data, Create1Responses, Create2Data, Create2Responses, Create3Data, Create3Responses, Create4Data, Create4Responses, CreateData, CreateResponses, Dashboard1Data, Dashboard1Responses, DashboardData, DashboardResponses, DatesData, DatesResponses, DayStatsData, DayStatsResponses, Delete1Data, Delete1Responses, Delete2Data, Delete2Responses, Delete3Data, Delete3Responses, Delete4Data, Delete4Responses, DeleteData, DeleteResponses, DisableUserData, DisableUserResponses, EnableUserData, EnableUserResponses, ExportJsonData, ExportJsonResponses, ForgotPasswordData, ForgotPasswordResponses, Generate1Data, Generate1Responses, GenerateData, GenerateResponses, GenerateTodayData, GenerateTodayResponses, GetData, GetRegistrationStatusData, GetRegistrationStatusResponses, GetResponses, ImportJsonData, ImportJsonResponses, List1Data, List1Responses, List2Data, List2Responses, List3Data, List3Responses, List4Data, List4Responses, List5Data, List5Responses, List6Data, List6Responses, ListByTaskData, ListByTaskResponses, ListByWeekdayData, ListByWeekdayResponses, ListCompletedData, ListCompletedResponses, ListData, ListResponses, ListUsersData, ListUsersResponses, LoginData, LoginResponses, LogoutData, LogoutResponses, MarkAllReadData, MarkAllReadResponses, MarkReadData, MarkReadResponses, MeData, MeResponses, PresignData, PresignResponses, PurgeTrashData, PurgeTrashResponses, RefreshData, RefreshResponses, RegisterData, RegisterResponses, ReorderData, ReorderResponses, ResetPasswordData, ResetPasswordResponses, RestoreData, RestoreResponses, RevokeData, RevokeResponses, Search1Data, Search1Responses, SearchData, SearchResponses, SetRegistrationStatusData, SetRegistrationStatusResponses, StatsData, StatsResponses, StreamData, StreamResponse, StreamResponses, TicketData, TicketResponses, TodayAnimeData, TodayAnimeResponses, Toggle1Data, Toggle1Responses, ToggleData, ToggleResponses, TotalSportsStatsData, TotalSportsStatsResponses, TrashData, TrashResponses, UnreadCountData, UnreadCountResponses, Update1Data, Update1Responses, Update2Data, Update2Responses, Update3Data, Update3Responses, Update4Data, Update4Responses, UpdateAvatarData, UpdateAvatarResponses, UpdateData, UpdateLinkedAnimeData, UpdateLinkedAnimeResponses, UpdateProgressData, UpdateProgressResponses, UpdateResponses, UpdateRoleData, UpdateRoleResponses, UploadBatchData, UploadBatchResponses, UploadData, UploadResponses, WatchOneData, WatchOneResponses } from './types.gen';
+import type { AddAsTaskData, AddAsTaskResponses, BroadcastData, BroadcastResponses, BulkData, BulkResponses, ChangePasswordData, ChangePasswordResponses, ClearCompletedData, ClearCompletedResponses, CopyData, CopyResponses, Create1Data, Create1Responses, Create2Data, Create2Responses, Create3Data, Create3Responses, Create4Data, Create4Responses, CreateData, CreateResponses, Dashboard1Data, Dashboard1Responses, DashboardData, DashboardResponses, DatesData, DatesResponses, DayStatsData, DayStatsResponses, Delete1Data, Delete1Responses, Delete2Data, Delete2Responses, Delete3Data, Delete3Responses, Delete4Data, Delete4Responses, DeleteData, DeleteResponses, DisableUserData, DisableUserResponses, EnableUserData, EnableUserResponses, ExportJsonData, ExportJsonResponses, ForgotPasswordData, ForgotPasswordResponses, Generate1Data, Generate1Responses, GenerateData, GenerateResponses, GenerateTodayData, GenerateTodayResponses, GetData, GetRegistrationStatusData, GetRegistrationStatusResponses, GetResponses, ImportJsonData, ImportJsonResponses, List1Data, List1Responses, List2Data, List2Responses, List3Data, List3Responses, List4Data, List4Responses, List5Data, List5Responses, List6Data, List6Responses, List7Data, List7Responses, ListByTaskData, ListByTaskResponses, ListByWeekdayData, ListByWeekdayResponses, ListCompletedData, ListCompletedResponses, ListData, ListResponses, ListUsersData, ListUsersResponses, LoginData, LoginResponses, LogoutData, LogoutResponses, MarkAllReadData, MarkAllReadResponses, MarkReadData, MarkReadResponses, MeData, MeResponses, PickData, PickResponses, PresignData, PresignResponses, PurgeTrashData, PurgeTrashResponses, Refresh1Data, Refresh1Responses, RefreshData, RefreshResponses, RegisterData, RegisterResponses, ReorderData, ReorderResponses, ResetPasswordData, ResetPasswordResponses, RestoreData, RestoreResponses, RevokeData, RevokeResponses, SaveData, SaveResponses, Search1Data, Search1Responses, SearchData, SearchResponses, SetRegistrationStatusData, SetRegistrationStatusResponses, StatsData, StatsResponses, StreamData, StreamResponse, StreamResponses, TicketData, TicketResponses, TodayAnimeData, TodayAnimeResponses, Toggle1Data, Toggle1Responses, ToggleData, ToggleResponses, TotalSportsStatsData, TotalSportsStatsResponses, TrashData, TrashResponses, UnreadCountData, UnreadCountResponses, Update1Data, Update1Responses, Update2Data, Update2Responses, Update3Data, Update3Responses, Update4Data, Update4Responses, UpdateAvatarData, UpdateAvatarResponses, UpdateData, UpdateLinkedAnimeData, UpdateLinkedAnimeResponses, UpdateProgressData, UpdateProgressResponses, UpdateResponses, UpdateRoleData, UpdateRoleResponses, UploadBatchData, UploadBatchResponses, UploadData, UploadResponses, WatchOneData, WatchOneResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -218,6 +218,34 @@ export const create3 = <ThrowOnError extends boolean = false>(options: Options<C
     }
 });
 
+export const list3 = <ThrowOnError extends boolean = false>(options?: Options<List3Data, ThrowOnError>) => (options?.client ?? client).get<List3Responses, unknown, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/random-picks',
+    ...options
+});
+
+export const save = <ThrowOnError extends boolean = false>(options: Options<SaveData, ThrowOnError>) => (options.client ?? client).post<SaveResponses, unknown, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/random-picks',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+export const refresh = <ThrowOnError extends boolean = false>(options?: Options<RefreshData, ThrowOnError>) => (options?.client ?? client).post<RefreshResponses, unknown, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/random-picks/refresh',
+    ...options
+});
+
+export const pick = <ThrowOnError extends boolean = false>(options?: Options<PickData, ThrowOnError>) => (options?.client ?? client).post<PickResponses, unknown, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/random-picks/pick',
+    ...options
+});
+
 export const upload = <ThrowOnError extends boolean = false>(options?: Options<UploadData, ThrowOnError>) => (options?.client ?? client).post<UploadResponses, unknown, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/files/upload',
@@ -274,7 +302,7 @@ export const register = <ThrowOnError extends boolean = false>(options: Options<
     }
 });
 
-export const refresh = <ThrowOnError extends boolean = false>(options: Options<RefreshData, ThrowOnError>) => (options.client ?? client).post<RefreshResponses, unknown, ThrowOnError>({
+export const refresh1 = <ThrowOnError extends boolean = false>(options: Options<Refresh1Data, ThrowOnError>) => (options.client ?? client).post<Refresh1Responses, unknown, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/auth/refresh',
     ...options,
@@ -320,7 +348,7 @@ export const changePassword = <ThrowOnError extends boolean = false>(options: Op
     }
 });
 
-export const list3 = <ThrowOnError extends boolean = false>(options?: Options<List3Data, ThrowOnError>) => (options?.client ?? client).get<List3Responses, unknown, ThrowOnError>({
+export const list4 = <ThrowOnError extends boolean = false>(options?: Options<List4Data, ThrowOnError>) => (options?.client ?? client).get<List4Responses, unknown, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/animes',
     ...options
@@ -512,7 +540,7 @@ export const stream = <ThrowOnError extends boolean = false>(options?: Options<S
     ...options
 });
 
-export const list4 = <ThrowOnError extends boolean = false>(options?: Options<List4Data, ThrowOnError>) => (options?.client ?? client).get<List4Responses, unknown, ThrowOnError>({
+export const list5 = <ThrowOnError extends boolean = false>(options?: Options<List5Data, ThrowOnError>) => (options?.client ?? client).get<List5Responses, unknown, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/notifications',
     ...options
@@ -566,7 +594,7 @@ export const listUsers = <ThrowOnError extends boolean = false>(options?: Option
     ...options
 });
 
-export const list5 = <ThrowOnError extends boolean = false>(options?: Options<List5Data, ThrowOnError>) => (options?.client ?? client).get<List5Responses, unknown, ThrowOnError>({
+export const list6 = <ThrowOnError extends boolean = false>(options?: Options<List6Data, ThrowOnError>) => (options?.client ?? client).get<List6Responses, unknown, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/admin/invite-codes',
     ...options
@@ -578,7 +606,7 @@ export const dashboard1 = <ThrowOnError extends boolean = false>(options?: Optio
     ...options
 });
 
-export const list6 = <ThrowOnError extends boolean = false>(options?: Options<List6Data, ThrowOnError>) => (options?.client ?? client).get<List6Responses, unknown, ThrowOnError>({
+export const list7 = <ThrowOnError extends boolean = false>(options?: Options<List7Data, ThrowOnError>) => (options?.client ?? client).get<List7Responses, unknown, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/admin/audit-logs',
     ...options

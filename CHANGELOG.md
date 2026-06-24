@@ -1,66 +1,72 @@
 # Changelog
 
-本项目的所有重要变更均记录在此文件中。
+鏈」鐩殑鎵€鏈夐噸瑕佸彉鏇村潎璁板綍鍦ㄦ鏂囦欢涓€?
 
-格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
-版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)（SemVer）。
+鏍煎紡閬靛惊 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)锛?
+鐗堟湰鍙烽伒寰?[璇箟鍖栫増鏈琞(https://semver.org/lang/zh-CN/)锛圫emVer锛夈€?
 
 ## [Unreleased]
 
+## [5.3.0] - 2026-06-25
+
+### Added
+- Add per-user random pick pool for code entries like `SSNI-671`, with parsing, dedupe, non-repeating random selection, and pool refresh.
+- Add `random_pick_items` table and Flyway migration `V5_3__random_pick_items.sql`.
+- Add `/random-pick` frontend page and `/random-picks` backend API.
+
+### Changed
+- Regenerate OpenAPI JSON and frontend generated TypeScript SDK for the random pick API.
 ## [5.2.0] - 2026-06-21
 
 ### Changed
-- 下线微信相关功能与废弃客户端入口，删除公众号/小程序/H5 绑定、回调、订阅和提醒链路，保留 auth-server 账号密码主链路。
-- 补齐生产可追溯发布治理：`/api/health` 返回 version/commit/tag/buildTime，发布包携带 `RELEASE.txt`，部署默认拒绝脏树和未 tag 产物。
-- 合并安全加固与登录页柔化改动，生产部署统一基于已提交、已打 tag 的 `v5.2.0` 产物。
-
+- 涓嬬嚎寰俊鐩稿叧鍔熻兘涓庡簾寮冨鎴风鍏ュ彛锛屽垹闄ゅ叕浼楀彿/灏忕▼搴?H5 缁戝畾銆佸洖璋冦€佽闃呭拰鎻愰啋閾捐矾锛屼繚鐣?auth-server 璐﹀彿瀵嗙爜涓婚摼璺€?- 琛ラ綈鐢熶骇鍙拷婧彂甯冩不鐞嗭細`/api/health` 杩斿洖 version/commit/tag/buildTime锛屽彂甯冨寘鎼哄甫 `RELEASE.txt`锛岄儴缃查粯璁ゆ嫆缁濊剰鏍戝拰鏈?tag 浜х墿銆?- 鍚堝苟瀹夊叏鍔犲浐涓庣櫥褰曢〉鏌斿寲鏀瑰姩锛岀敓浜ч儴缃茬粺涓€鍩轰簬宸叉彁浜ゃ€佸凡鎵?tag 鐨?`v5.2.0` 浜х墿銆?
 ## [5.0.0] - 2026-06-14
 
 ### Security
-- 文件上传按魔数（magic bytes）校验真实图片类型，落盘扩展名由验证后的 MIME 反推，不再信任客户端 `Content-Type` 和原始文件名，杜绝伪装文件导致的存储型 XSS。
-- 上传失败错误信息脱敏，七牛响应体/堆栈仅入日志，对外返回通用文案。
-- 限流扩展到上传（30/min）、presign（120/min）、SSE ticket（30/min）。
-- 微信回调增加时间戳新鲜度校验（±300s）与 nonce 去重，防止回调重放。
-- presign 归属校验改为按 `objectKey` 精确匹配，消除 URL 编码差异误判。
-- JWKS 角色映射加白名单（user/admin/guest），过滤脏 role 防越权。
+- 鏂囦欢涓婁紶鎸夐瓟鏁帮紙magic bytes锛夋牎楠岀湡瀹炲浘鐗囩被鍨嬶紝钀界洏鎵╁睍鍚嶇敱楠岃瘉鍚庣殑 MIME 鍙嶆帹锛屼笉鍐嶄俊浠诲鎴风 `Content-Type` 鍜屽師濮嬫枃浠跺悕锛屾潨缁濅吉瑁呮枃浠跺鑷寸殑瀛樺偍鍨?XSS銆?
+- 涓婁紶澶辫触閿欒淇℃伅鑴辨晱锛屼竷鐗涘搷搴斾綋/鍫嗘爤浠呭叆鏃ュ織锛屽澶栬繑鍥為€氱敤鏂囨銆?
+- 闄愭祦鎵╁睍鍒颁笂浼狅紙30/min锛夈€乸resign锛?20/min锛夈€丼SE ticket锛?0/min锛夈€?
+- 寰俊鍥炶皟澧炲姞鏃堕棿鎴虫柊椴滃害鏍￠獙锛埪?00s锛変笌 nonce 鍘婚噸锛岄槻姝㈠洖璋冮噸鏀俱€?
+- presign 褰掑睘鏍￠獙鏀逛负鎸?`objectKey` 绮剧‘鍖归厤锛屾秷闄?URL 缂栫爜宸紓璇垽銆?
+- JWKS 瑙掕壊鏄犲皠鍔犵櫧鍚嶅崟锛坲ser/admin/guest锛夛紝杩囨护鑴?role 闃茶秺鏉冦€?
 
 ### Changed
-- 全站切换 HTTPS：前端 Nginx 终止 TLS（443 + HTTP/2 + HSTS），80 端口仅做 ACME 验证与 301 跳转；CORS、`auth.issuer-uri`、`frontend-base-url` 默认值改为 `https://todo.5vvvl.top`；后端启用 `forward-headers-strategy`。迁移步骤见 `HTTPS_MIGRATION.md`。
+- 鍏ㄧ珯鍒囨崲 HTTPS锛氬墠绔?Nginx 缁堟 TLS锛?43 + HTTP/2 + HSTS锛夛紝80 绔彛浠呭仛 ACME 楠岃瘉涓?301 璺宠浆锛汣ORS銆乣auth.issuer-uri`銆乣frontend-base-url` 榛樿鍊兼敼涓?`https://todo.5vvvl.top`锛涘悗绔惎鐢?`forward-headers-strategy`銆傝縼绉绘楠よ `HTTPS_MIGRATION.md`銆?
 
 ## [4.4.6] - 2026-06-05
 
 ### Fixed
-- 图片不显示根因修复：`application-prod.yml` CORS 白名单加入 `https://5vvvl.top,https://*.5vvvl.top`。此前通过新域名 `todo.5vvvl.top` 访问时，浏览器同源 POST `/files/presign` 携带 Origin header，被 Spring Security 以 `403 Invalid CORS request` 拒绝（curl 不带 Origin 故无法复现），导致 OssImage 回退到失效的旧七牛域名、图片裂开。
+- 鍥剧墖涓嶆樉绀烘牴鍥犱慨澶嶏細`application-prod.yml` CORS 鐧藉悕鍗曞姞鍏?`https://5vvvl.top,https://*.5vvvl.top`銆傛鍓嶉€氳繃鏂板煙鍚?`todo.5vvvl.top` 璁块棶鏃讹紝娴忚鍣ㄥ悓婧?POST `/files/presign` 鎼哄甫 Origin header锛岃 Spring Security 浠?`403 Invalid CORS request` 鎷掔粷锛坈url 涓嶅甫 Origin 鏁呮棤娉曞鐜帮級锛屽鑷?OssImage 鍥為€€鍒板け鏁堢殑鏃т竷鐗涘煙鍚嶃€佸浘鐗囪寮€銆?
 
 ### Changed
-- `OssImage` presign 失败后按 1s/3s/6s 退避重试（共 3 次），网络抖动或后端短暂重启不再导致永久裂图，可自愈无需刷新。
+- `OssImage` presign 澶辫触鍚庢寜 1s/3s/6s 閫€閬块噸璇曪紙鍏?3 娆★級锛岀綉缁滄姈鍔ㄦ垨鍚庣鐭殏閲嶅惎涓嶅啀瀵艰嚧姘镐箙瑁傚浘锛屽彲鑷剤鏃犻渶鍒锋柊銆?
 
 ## [4.4.5] - 2026-06-05
 
 ### Fixed
-- SSE 实时推送修复：`SseController` 改为优先用 `JwtDecoder` 验证 RS256 token（auth-server 用户），降级保留 HS256 路径（微信登录兼容）；修复前所有 auth-server 用户 SSE 连接持续 401，实时更新完全失效。
+- SSE 瀹炴椂鎺ㄩ€佷慨澶嶏細`SseController` 鏀逛负浼樺厛鐢?`JwtDecoder` 楠岃瘉 RS256 token锛坅uth-server 鐢ㄦ埛锛夛紝闄嶇骇淇濈暀 HS256 璺緞锛堝井淇＄櫥褰曞吋瀹癸級锛涗慨澶嶅墠鎵€鏈?auth-server 鐢ㄦ埛 SSE 杩炴帴鎸佺画 401锛屽疄鏃舵洿鏂板畬鍏ㄥけ鏁堛€?
 
 ## [4.4.4] - 2026-06-05
 
 ### Fixed
-- 移除 nginx `pv` cookie 闸门，`todo.5vvvl.top` 对所有访客直接可访问，不再重定向到 `5vvvl.top`。
+- 绉婚櫎 nginx `pv` cookie 闂搁棬锛宍todo.5vvvl.top` 瀵规墍鏈夎瀹㈢洿鎺ュ彲璁块棶锛屼笉鍐嶉噸瀹氬悜鍒?`5vvvl.top`銆?
 
 ## [4.4.3] - 2026-06-05
 
 ### Fixed
-- 修复存量图片 URL 使用过期七牛测试域名（`hd-bkt.clouddn.com`）导致 `ERR_CONNECTION_CLOSED` 的问题：`generatePresignedUrl` 从存量 URL 中提取 key，用当前配置域名重建后返回签名链接，兼容任意旧域名。
-- `application-prod.yml` 中 `base-url` 字段更正为 `domain`，补充 `presign-expire-seconds`（3600s）。
-- `OssConfig` 新增 `presignExpireSeconds` 字段。
+- 淇瀛橀噺鍥剧墖 URL 浣跨敤杩囨湡涓冪墰娴嬭瘯鍩熷悕锛坄hd-bkt.clouddn.com`锛夊鑷?`ERR_CONNECTION_CLOSED` 鐨勯棶棰橈細`generatePresignedUrl` 浠庡瓨閲?URL 涓彁鍙?key锛岀敤褰撳墠閰嶇疆鍩熷悕閲嶅缓鍚庤繑鍥炵鍚嶉摼鎺ワ紝鍏煎浠绘剰鏃у煙鍚嶃€?
+- `application-prod.yml` 涓?`base-url` 瀛楁鏇存涓?`domain`锛岃ˉ鍏?`presign-expire-seconds`锛?600s锛夈€?
+- `OssConfig` 鏂板 `presignExpireSeconds` 瀛楁銆?
 
 ## [4.4.2] - 2026-06-05
 
 ### Changed
-- 文件存储从 AWS S3 SDK 切换到七牛云原生 SDK（qiniu-java-sdk 7.19.0）。
-- OSS 配置字段统一为 `app.oss.{access-key,secret-key,bucket,domain,prefix}`，通过环境变量 `OSS_ACCESS_KEY`、`OSS_SECRET_KEY`、`QINIU_BUCKET`、`QINIU_DOMAIN`、`QINIU_PREFIX` 注入。
-- bucket 公开读，文件访问改为直接返回 CDN 公开 URL（`https://img.5vvvl.top/…`），移除预签名逻辑。
+- 鏂囦欢瀛樺偍浠?AWS S3 SDK 鍒囨崲鍒颁竷鐗涗簯鍘熺敓 SDK锛坬iniu-java-sdk 7.19.0锛夈€?
+- OSS 閰嶇疆瀛楁缁熶竴涓?`app.oss.{access-key,secret-key,bucket,domain,prefix}`锛岄€氳繃鐜鍙橀噺 `OSS_ACCESS_KEY`銆乣OSS_SECRET_KEY`銆乣QINIU_BUCKET`銆乣QINIU_DOMAIN`銆乣QINIU_PREFIX` 娉ㄥ叆銆?
+- bucket 鍏紑璇伙紝鏂囦欢璁块棶鏀逛负鐩存帴杩斿洖 CDN 鍏紑 URL锛坄https://img.5vvvl.top/鈥锛夛紝绉婚櫎棰勭鍚嶉€昏緫銆?
 
 ### Fixed
-- nginx pv 闸门重定向地址从 `http://115.190.233.2/` 更正为 `https://5vvvl.top/`。
+- nginx pv 闂搁棬閲嶅畾鍚戝湴鍧€浠?`http://115.190.233.2/` 鏇存涓?`https://5vvvl.top/`銆?
 
 ## [4.4.1] - 2026-05-28
 
@@ -68,119 +74,119 @@
 - Route uploaded OSS images through backend `/files/presign` before rendering, so task attachments, user avatars, and anime covers no longer depend on the temporary Qiniu test domain being browser-accessible.
 - Extend `/files/presign` ownership checks to allow the current user's task images, avatar image, and non-deleted anime cover images.
 
-## [4.4.0] — 2026-05-26
+## [4.4.0] 鈥?2026-05-26
 
 ### Added
-- 运动类型分类：新增 `sport_type` 字段和 `upgrade-v4.5.sql`，任务、模板、复制、导入导出和 CSV 导出均保留运动分类，统计页新增运动类型分布。
-- 日历视图年月快速跳转：`CalendarView.vue` 顶部新增年份/月选择器，可直接跳转到指定月份。
-- 任务支持 `priority` 优先级和 `sort_order` 手动排序；首页任务卡显示优先级并支持同日期内拖拽排序。
-- 任务回收站：删除进入回收站，可恢复；支持手动清空，并由调度器清理 30 天前删除的任务及关联数据。
-- 模板每日自动生成调度：每天 00:05 为所有启用用户生成当天适用模板。
-- 数据库迁移脚本 `upgrade-v4.4.sql`，补充 `priority`、`sort_order` 及排序/回收站索引。
-- 首页 URL 状态同步：`date`、`filter`、`tagId` 会写入路由 query，刷新或分享链接后恢复当前任务视图。
-- 首页快捷键：`Ctrl+K` 聚焦搜索、`Ctrl+Enter` 提交任务草稿、`D` 跳回今天。
-- 新建任务草稿自动保存到 `localStorage`，刷新后可恢复文本、日期、运动、提醒、优先级、标签和链接草稿。
-- `/settings` 用户设置页：支持修改密码、查看微信绑定状态、绑定微信授权 code 和解绑微信。
-- 管理后台系统总览与通知广播：新增系统指标接口和面向所有启用用户的 `SYSTEM` 通知广播。
+- 杩愬姩绫诲瀷鍒嗙被锛氭柊澧?`sport_type` 瀛楁鍜?`upgrade-v4.5.sql`锛屼换鍔°€佹ā鏉裤€佸鍒躲€佸鍏ュ鍑哄拰 CSV 瀵煎嚭鍧囦繚鐣欒繍鍔ㄥ垎绫伙紝缁熻椤垫柊澧炶繍鍔ㄧ被鍨嬪垎甯冦€?
+- 鏃ュ巻瑙嗗浘骞存湀蹇€熻烦杞細`CalendarView.vue` 椤堕儴鏂板骞翠唤/鏈堥€夋嫨鍣紝鍙洿鎺ヨ烦杞埌鎸囧畾鏈堜唤銆?
+- 浠诲姟鏀寔 `priority` 浼樺厛绾у拰 `sort_order` 鎵嬪姩鎺掑簭锛涢椤典换鍔″崱鏄剧ず浼樺厛绾у苟鏀寔鍚屾棩鏈熷唴鎷栨嫿鎺掑簭銆?
+- 浠诲姟鍥炴敹绔欙細鍒犻櫎杩涘叆鍥炴敹绔欙紝鍙仮澶嶏紱鏀寔鎵嬪姩娓呯┖锛屽苟鐢辫皟搴﹀櫒娓呯悊 30 澶╁墠鍒犻櫎鐨勪换鍔″強鍏宠仈鏁版嵁銆?
+- 妯℃澘姣忔棩鑷姩鐢熸垚璋冨害锛氭瘡澶?00:05 涓烘墍鏈夊惎鐢ㄧ敤鎴风敓鎴愬綋澶╅€傜敤妯℃澘銆?
+- 鏁版嵁搴撹縼绉昏剼鏈?`upgrade-v4.4.sql`锛岃ˉ鍏?`priority`銆乣sort_order` 鍙婃帓搴?鍥炴敹绔欑储寮曘€?
+- 棣栭〉 URL 鐘舵€佸悓姝ワ細`date`銆乣filter`銆乣tagId` 浼氬啓鍏ヨ矾鐢?query锛屽埛鏂版垨鍒嗕韩閾炬帴鍚庢仮澶嶅綋鍓嶄换鍔¤鍥俱€?
+- 棣栭〉蹇嵎閿細`Ctrl+K` 鑱氱劍鎼滅储銆乣Ctrl+Enter` 鎻愪氦浠诲姟鑽夌銆乣D` 璺冲洖浠婂ぉ銆?
+- 鏂板缓浠诲姟鑽夌鑷姩淇濆瓨鍒?`localStorage`锛屽埛鏂板悗鍙仮澶嶆枃鏈€佹棩鏈熴€佽繍鍔ㄣ€佹彁閱掋€佷紭鍏堢骇銆佹爣绛惧拰閾炬帴鑽夌銆?
+- `/settings` 鐢ㄦ埛璁剧疆椤碉細鏀寔淇敼瀵嗙爜銆佹煡鐪嬪井淇＄粦瀹氱姸鎬併€佺粦瀹氬井淇℃巿鏉?code 鍜岃В缁戝井淇°€?
+- 绠＄悊鍚庡彴绯荤粺鎬昏涓庨€氱煡骞挎挱锛氭柊澧炵郴缁熸寚鏍囨帴鍙ｅ拰闈㈠悜鎵€鏈夊惎鐢ㄧ敤鎴风殑 `SYSTEM` 閫氱煡骞挎挱銆?
 
 ### Changed
-- 首页进入时优先读取路由 query 初始化筛选状态，不再固定重置为当天。
+- 棣栭〉杩涘叆鏃朵紭鍏堣鍙栬矾鐢?query 鍒濆鍖栫瓫閫夌姸鎬侊紝涓嶅啀鍥哄畾閲嶇疆涓哄綋澶┿€?
 
 ### Fixed
-- `FileController.presign` 增加任务图片所有权校验，只有当前用户未删除任务下绑定过的图片 URL 才能生成预签名访问地址。
-- 任务回收站过期/手动清空时同步清理子任务、图片、链接和标签关联，避免长期孤儿数据。
-- 冰淇淋换算分钟数统一为 `AppConstants.MINUTES_PER_ICECREAM`，移除多个 Service 内重复常量。
+- `FileController.presign` 澧炲姞浠诲姟鍥剧墖鎵€鏈夋潈鏍￠獙锛屽彧鏈夊綋鍓嶇敤鎴锋湭鍒犻櫎浠诲姟涓嬬粦瀹氳繃鐨勫浘鐗?URL 鎵嶈兘鐢熸垚棰勭鍚嶈闂湴鍧€銆?
+- 浠诲姟鍥炴敹绔欒繃鏈?鎵嬪姩娓呯┖鏃跺悓姝ユ竻鐞嗗瓙浠诲姟銆佸浘鐗囥€侀摼鎺ュ拰鏍囩鍏宠仈锛岄伩鍏嶉暱鏈熷鍎挎暟鎹€?
+- 鍐版穱娣嬫崲绠楀垎閽熸暟缁熶竴涓?`AppConstants.MINUTES_PER_ICECREAM`锛岀Щ闄ゅ涓?Service 鍐呴噸澶嶅父閲忋€?
 
-## [4.3.2] — 2026-05-20
-
-### Changed
-- 以 iPhone 14（390px）为目标优化移动端布局：导航、任务输入、任务卡片、番剧、统计和通知页面在窄屏下减少横向溢出与按钮拥挤。
-- `AGENTS.md` / `CLAUDE.md` 同步移动端适配约定，明确 iPhone 14 作为当前手机端验证基准。
-
-## [4.3.1] — 2026-05-19
+## [4.3.2] 鈥?2026-05-20
 
 ### Changed
-- 部署脚本上线前自动备份生产库，备份失败或生产 PostgreSQL 容器未运行时中止部署。
-- `AGENTS.md` / `CLAUDE.md` 补充线上数据恢复事故记录、部署备份规则和生产库防护要求。
+- 浠?iPhone 14锛?90px锛変负鐩爣浼樺寲绉诲姩绔竷灞€锛氬鑸€佷换鍔¤緭鍏ャ€佷换鍔″崱鐗囥€佺暘鍓с€佺粺璁″拰閫氱煡椤甸潰鍦ㄧ獎灞忎笅鍑忓皯妯悜婧㈠嚭涓庢寜閽嫢鎸ゃ€?
+- `AGENTS.md` / `CLAUDE.md` 鍚屾绉诲姩绔€傞厤绾﹀畾锛屾槑纭?iPhone 14 浣滀负褰撳墠鎵嬫満绔獙璇佸熀鍑嗐€?
+
+## [4.3.1] 鈥?2026-05-19
+
+### Changed
+- 閮ㄧ讲鑴氭湰涓婄嚎鍓嶈嚜鍔ㄥ浠界敓浜у簱锛屽浠藉け璐ユ垨鐢熶骇 PostgreSQL 瀹瑰櫒鏈繍琛屾椂涓閮ㄧ讲銆?
+- `AGENTS.md` / `CLAUDE.md` 琛ュ厖绾夸笂鏁版嵁鎭㈠浜嬫晠璁板綍銆侀儴缃插浠借鍒欏拰鐢熶骇搴撻槻鎶よ姹傘€?
 
 ### Fixed
-- 修复番剧列表前端读取 `/api/animes` 响应结构时未解包 `groups` 导致页面空白的问题。
+- 淇鐣墽鍒楄〃鍓嶇璇诲彇 `/api/animes` 鍝嶅簲缁撴瀯鏃舵湭瑙ｅ寘 `groups` 瀵艰嚧椤甸潰绌虹櫧鐨勯棶棰樸€?
 
-## [4.3.0] — 2026-05-16
+## [4.3.0] 鈥?2026-05-16
 
 ### Added
-- 邮件服务 `MailService` — 基于 `spring-boot-starter-mail`，发送 HTML 格式密码重置邮件（兼容 163/QQ/Gmail SMTP）
-- `app.mail.enabled` 开关：`false`（默认）保持开发模式行为，`true` 时通过 SMTP 发送邮件
-- `.env` / `.env.example` 新增 `MAIL_ENABLED / MAIL_HOST / MAIL_PORT / MAIL_USERNAME / MAIL_PASSWORD / MAIL_FROM / MAIL_FROM_NAME` 配置项
-- `AdminDto` 抽离 — Admin 相关请求/响应 DTO 从 `AdminController` 内部类提升为独立 DTO 文件
-- `TaskDto.TaskStats` record — 任务统计数据从 `TaskService` 内部类迁出，加入 DTO 体系便于 SpringDoc 暴露
+- 閭欢鏈嶅姟 `MailService` 鈥?鍩轰簬 `spring-boot-starter-mail`锛屽彂閫?HTML 鏍煎紡瀵嗙爜閲嶇疆閭欢锛堝吋瀹?163/QQ/Gmail SMTP锛?
+- `app.mail.enabled` 寮€鍏筹細`false`锛堥粯璁わ級淇濇寔寮€鍙戞ā寮忚涓猴紝`true` 鏃堕€氳繃 SMTP 鍙戦€侀偖浠?
+- `.env` / `.env.example` 鏂板 `MAIL_ENABLED / MAIL_HOST / MAIL_PORT / MAIL_USERNAME / MAIL_PASSWORD / MAIL_FROM / MAIL_FROM_NAME` 閰嶇疆椤?
+- `AdminDto` 鎶界 鈥?Admin 鐩稿叧璇锋眰/鍝嶅簲 DTO 浠?`AdminController` 鍐呴儴绫绘彁鍗囦负鐙珛 DTO 鏂囦欢
+- `TaskDto.TaskStats` record 鈥?浠诲姟缁熻鏁版嵁浠?`TaskService` 鍐呴儴绫昏縼鍑猴紝鍔犲叆 DTO 浣撶郴渚夸簬 SpringDoc 鏆撮湶
 
 ### Changed
-- `spring-dotenv` 依赖（v4.0.0）+ `spring-boot-maven-plugin` 配置 `workingDirectory` 为项目根目录，`mvn spring-boot:run` 无需手动 `export` 环境变量
-- `AuthService.forgotPassword()`：生产环境（`MAIL_ENABLED=true`）调用 `MailService` 发送邮件，响应不再返回 `resetUrl`；开发环境保持原有行为（链接写日志 + 响应返回）
-- **`TaskService` 拆分** — 582 行的服务类按职责拆为 `TaskQueryService`（list/get/stats/search 等只读查询）+ `TaskMutationService`（create/update/toggle/delete/bulk 等写操作），降低单文件复杂度
-- **Controller 改用强类型 DTO** — `FileController.presign` / `AnimeController` / `AuthController` / `NotificationController` 等接口的 `Map<String, ?>` 响应改为具名 DTO/record，去除 `@Hidden` 兜底，前端生成的 SDK 直接受益
-- 测试同步重写：新增 `TaskQueryServiceTest`（13 用例）+ `TaskMutationServiceTest`（32 用例），更新 `TaskControllerTest` 双 mock；全量 135 用例通过
+- `spring-dotenv` 渚濊禆锛坴4.0.0锛? `spring-boot-maven-plugin` 閰嶇疆 `workingDirectory` 涓洪」鐩牴鐩綍锛宍mvn spring-boot:run` 鏃犻渶鎵嬪姩 `export` 鐜鍙橀噺
+- `AuthService.forgotPassword()`锛氱敓浜х幆澧冿紙`MAIL_ENABLED=true`锛夎皟鐢?`MailService` 鍙戦€侀偖浠讹紝鍝嶅簲涓嶅啀杩斿洖 `resetUrl`锛涘紑鍙戠幆澧冧繚鎸佸師鏈夎涓猴紙閾炬帴鍐欐棩蹇?+ 鍝嶅簲杩斿洖锛?
+- **`TaskService` 鎷嗗垎** 鈥?582 琛岀殑鏈嶅姟绫绘寜鑱岃矗鎷嗕负 `TaskQueryService`锛坙ist/get/stats/search 绛夊彧璇绘煡璇級+ `TaskMutationService`锛坈reate/update/toggle/delete/bulk 绛夊啓鎿嶄綔锛夛紝闄嶄綆鍗曟枃浠跺鏉傚害
+- **Controller 鏀圭敤寮虹被鍨?DTO** 鈥?`FileController.presign` / `AnimeController` / `AuthController` / `NotificationController` 绛夋帴鍙ｇ殑 `Map<String, ?>` 鍝嶅簲鏀逛负鍏峰悕 DTO/record锛屽幓闄?`@Hidden` 鍏滃簳锛屽墠绔敓鎴愮殑 SDK 鐩存帴鍙楃泭
+- 娴嬭瘯鍚屾閲嶅啓锛氭柊澧?`TaskQueryServiceTest`锛?3 鐢ㄤ緥锛? `TaskMutationServiceTest`锛?2 鐢ㄤ緥锛夛紝鏇存柊 `TaskControllerTest` 鍙?mock锛涘叏閲?135 鐢ㄤ緥閫氳繃
 
 ### Fixed
-- `FileController.presign` 旧 `Map.of("url", null)` 在 null 入参时 NPE 的"已知限制"消失（record 合法承载 null）
+- `FileController.presign` 鏃?`Map.of("url", null)` 鍦?null 鍏ュ弬鏃?NPE 鐨?宸茬煡闄愬埗"娑堝け锛坮ecord 鍚堟硶鎵胯浇 null锛?
 
-## [4.2.1] — 2026-05-15
+## [4.2.1] 鈥?2026-05-15
 
 ### Added
-- 前后端版本号可见 — Masthead 显示前端 `v4.2.1`，hover 展示后端版本（来自 `/api/health.data.version`）
-- 后端 `/health` 响应新增 `version` 字段，由 spring-boot-maven-plugin 的 `build-info` 目标自动写入 `META-INF/build-info.properties`
-- 前端构建期通过 `vite.config.ts` 的 `define` 注入 `__APP_VERSION__`，与 `package.json#version` 同步
-- 同步前端 `package.json#version`，与后端 `pom.xml` 保持一致
+- 鍓嶅悗绔増鏈彿鍙 鈥?Masthead 鏄剧ず鍓嶇 `v4.2.1`锛宧over 灞曠ず鍚庣鐗堟湰锛堟潵鑷?`/api/health.data.version`锛?
+- 鍚庣 `/health` 鍝嶅簲鏂板 `version` 瀛楁锛岀敱 spring-boot-maven-plugin 鐨?`build-info` 鐩爣鑷姩鍐欏叆 `META-INF/build-info.properties`
+- 鍓嶇鏋勫缓鏈熼€氳繃 `vite.config.ts` 鐨?`define` 娉ㄥ叆 `__APP_VERSION__`锛屼笌 `package.json#version` 鍚屾
+- 鍚屾鍓嶇 `package.json#version`锛屼笌鍚庣 `pom.xml` 淇濇寔涓€鑷?
 
 ### Changed
-- `deploy.ps1` 改进：
-  - 非交互模式下 `Read-Host` 自动默认通过（不再卡 NonInteractive 报错）
-  - tag 已存在时跳过 release commit + retag，避免重复
-  - CHANGELOG 检查改看最近 10 个 commit + 工作区，覆盖"先 commit 再部署"的情形
-- `CLAUDE.md` 校正：健康检查正确入口为 `http://115.190.233.2:3000/api/health`（经前端 nginx 反代；后端 8080 未暴露宿主机）
+- `deploy.ps1` 鏀硅繘锛?
+  - 闈炰氦浜掓ā寮忎笅 `Read-Host` 鑷姩榛樿閫氳繃锛堜笉鍐嶅崱 NonInteractive 鎶ラ敊锛?
+  - tag 宸插瓨鍦ㄦ椂璺宠繃 release commit + retag锛岄伩鍏嶉噸澶?
+  - CHANGELOG 妫€鏌ユ敼鐪嬫渶杩?10 涓?commit + 宸ヤ綔鍖猴紝瑕嗙洊"鍏?commit 鍐嶉儴缃?鐨勬儏褰?
+- `CLAUDE.md` 鏍℃锛氬仴搴锋鏌ユ纭叆鍙ｄ负 `http://115.190.233.2:3000/api/health`锛堢粡鍓嶇 nginx 鍙嶄唬锛涘悗绔?8080 鏈毚闇插涓绘満锛?
 
 ### Fixed
-- `SseController` 在 token 无效时改抛 `UnauthorizedException`，让 GlobalExceptionHandler 返回 401；之前抛 `IllegalArgumentException` 会以 5xx 全栈错误污染日志
+- `SseController` 鍦?token 鏃犳晥鏃舵敼鎶?`UnauthorizedException`锛岃 GlobalExceptionHandler 杩斿洖 401锛涗箣鍓嶆姏 `IllegalArgumentException` 浼氫互 5xx 鍏ㄦ爤閿欒姹℃煋鏃ュ織
 
-## [4.2.0] — 2026-05-15
+## [4.2.0] 鈥?2026-05-15
 
 ### Added
-- 任务级定时提醒 — `Task` 新增 `remindAt` / `remindedAt` / `reminderEnabled` 字段
-- 提醒调度 — `ReminderScheduler` 每分钟扫描到期任务，`ReminderMessage` 支持 `DAILY` / `TASK` 双模式
-- `TaskMapper.selectDueReminderTasks` 查询 + 部分索引 `idx_tasks_due_reminders`
-- `schema.sql` 补全 `user_wechat_bindings` 表 DDL（v4.1 遗留）
-- `AGENTS.md` — Codex 协作上下文文档，与 `CLAUDE.md` 同步双写约定
-- 数据库迁移脚本 `upgrade-v4.2.sql`
+- 浠诲姟绾у畾鏃舵彁閱?鈥?`Task` 鏂板 `remindAt` / `remindedAt` / `reminderEnabled` 瀛楁
+- 鎻愰啋璋冨害 鈥?`ReminderScheduler` 姣忓垎閽熸壂鎻忓埌鏈熶换鍔★紝`ReminderMessage` 鏀寔 `DAILY` / `TASK` 鍙屾ā寮?
+- `TaskMapper.selectDueReminderTasks` 鏌ヨ + 閮ㄥ垎绱㈠紩 `idx_tasks_due_reminders`
+- `schema.sql` 琛ュ叏 `user_wechat_bindings` 琛?DDL锛坴4.1 閬楃暀锛?
+- `AGENTS.md` 鈥?Codex 鍗忎綔涓婁笅鏂囨枃妗ｏ紝涓?`CLAUDE.md` 鍚屾鍙屽啓绾﹀畾
+- 鏁版嵁搴撹縼绉昏剼鏈?`upgrade-v4.2.sql`
 
 ### Changed
-- 任务卡片 / 输入框 UI 大幅重构（`TaskItem.vue`、`TaskCompose.vue`、`Masthead.vue`、`App.vue`、`global.css`）
-- 前端类型与 SDK 重新生成（`openapi.json` + `api/generated/*`），覆盖 reminder 新字段
-- `CLAUDE.md` 顶部新增 "协作约定" 段，约束 Codex / Claude Code 双侧文档同步
+- 浠诲姟鍗＄墖 / 杈撳叆妗?UI 澶у箙閲嶆瀯锛坄TaskItem.vue`銆乣TaskCompose.vue`銆乣Masthead.vue`銆乣App.vue`銆乣global.css`锛?
+- 鍓嶇绫诲瀷涓?SDK 閲嶆柊鐢熸垚锛坄openapi.json` + `api/generated/*`锛夛紝瑕嗙洊 reminder 鏂板瓧娈?
+- `CLAUDE.md` 椤堕儴鏂板 "鍗忎綔绾﹀畾" 娈碉紝绾︽潫 Codex / Claude Code 鍙屼晶鏂囨。鍚屾
 
 ### Fixed
-- 密码重置链接不再硬编码 `localhost:5173` — `AuthService` 改读 `app.frontend-base-url`（dev 默认 `localhost:5173`，prod 默认 `http://115.190.233.2:3000`）
-- 通知类型大小写错位 — `NotificationView` 改用大写 key 与后端 `TASK_REMINDER` / `TASK_COMPLETED` / `SYSTEM` / `BULK_ACTION` 枚举对齐
+- 瀵嗙爜閲嶇疆閾炬帴涓嶅啀纭紪鐮?`localhost:5173` 鈥?`AuthService` 鏀硅 `app.frontend-base-url`锛坉ev 榛樿 `localhost:5173`锛宲rod 榛樿 `http://115.190.233.2:3000`锛?
+- 閫氱煡绫诲瀷澶у皬鍐欓敊浣?鈥?`NotificationView` 鏀圭敤澶у啓 key 涓庡悗绔?`TASK_REMINDER` / `TASK_COMPLETED` / `SYSTEM` / `BULK_ACTION` 鏋氫妇瀵归綈
 
-## [4.1.0] — 2026-05-11
+## [4.1.0] 鈥?2026-05-11
 
 ### Added
-- 公众号 OAuth 登录 — `POST /auth/wechat-mp-login`，通过微信网页授权 code 换取 JWT
-- 微信消息回调 — `WechatCallbackController`，支持服务器签名验证、关注回复、关键词查询
-- 模板消息推送 — `ReminderConsumer` 接入公众号模板消息，已绑定用户收到每日任务提醒
-- 用户多平台绑定 — `user_wechat_bindings.app_type` 字段区分 `miniprogram` / `mp`
-- 登录页微信按钮 — `LoginView.vue` 新增绿色「微信一键登录」按钮 + OAuth 回调处理
-- 移动端快捷入口 — 手机端底部新增模板/标签/备份/番剧/统计按钮栏
+- 鍏紬鍙?OAuth 鐧诲綍 鈥?`POST /auth/wechat-mp-login`锛岄€氳繃寰俊缃戦〉鎺堟潈 code 鎹㈠彇 JWT
+- 寰俊娑堟伅鍥炶皟 鈥?`WechatCallbackController`锛屾敮鎸佹湇鍔″櫒绛惧悕楠岃瘉銆佸叧娉ㄥ洖澶嶃€佸叧閿瘝鏌ヨ
+- 妯℃澘娑堟伅鎺ㄩ€?鈥?`ReminderConsumer` 鎺ュ叆鍏紬鍙锋ā鏉挎秷鎭紝宸茬粦瀹氱敤鎴锋敹鍒版瘡鏃ヤ换鍔℃彁閱?
+- 鐢ㄦ埛澶氬钩鍙扮粦瀹?鈥?`user_wechat_bindings.app_type` 瀛楁鍖哄垎 `miniprogram` / `mp`
+- 鐧诲綍椤靛井淇℃寜閽?鈥?`LoginView.vue` 鏂板缁胯壊銆屽井淇′竴閿櫥褰曘€嶆寜閽?+ OAuth 鍥炶皟澶勭悊
+- 绉诲姩绔揩鎹峰叆鍙?鈥?鎵嬫満绔簳閮ㄦ柊澧炴ā鏉?鏍囩/澶囦唤/鐣墽/缁熻鎸夐挳鏍?
 
 ### Fixed
-- 日历 500 错误 — `CalendarView.loadMonth()` 月末日期改用 `new Date().getDate()` 计算
-- Swagger UI 报错 — `main.ts` 添加 `Object.hasOwn` polyfill（微信旧版 Chromium 兼容）
-- Masthead 图标不可见 — Bootstrap Icons 替换为内联 SVG（微信 WebView 不加载外部字体文件）
-- Masthead 移动端溢出 — 640px 以下改为横向滚动
-- TaskItem 信息溢出 — 640px 以下文字与元数据垂直堆叠
+- 鏃ュ巻 500 閿欒 鈥?`CalendarView.loadMonth()` 鏈堟湯鏃ユ湡鏀圭敤 `new Date().getDate()` 璁＄畻
+- Swagger UI 鎶ラ敊 鈥?`main.ts` 娣诲姞 `Object.hasOwn` polyfill锛堝井淇℃棫鐗?Chromium 鍏煎锛?
+- Masthead 鍥炬爣涓嶅彲瑙?鈥?Bootstrap Icons 鏇挎崲涓哄唴鑱?SVG锛堝井淇?WebView 涓嶅姞杞藉閮ㄥ瓧浣撴枃浠讹級
+- Masthead 绉诲姩绔孩鍑?鈥?640px 浠ヤ笅鏀逛负妯悜婊氬姩
+- TaskItem 淇℃伅婧㈠嚭 鈥?640px 浠ヤ笅鏂囧瓧涓庡厓鏁版嵁鍨傜洿鍫嗗彔
 
 ### Changed
-- 提取 `loginByWechatOpenid()` 为共用方法，被小程序和公众号登录复用
-- 升级 `user_wechat_bindings` 表结构（`upgrade-v4.3.sql`）
+- 鎻愬彇 `loginByWechatOpenid()` 涓哄叡鐢ㄦ柟娉曪紝琚皬绋嬪簭鍜屽叕浼楀彿鐧诲綍澶嶇敤
+- 鍗囩骇 `user_wechat_bindings` 琛ㄧ粨鏋勶紙`upgrade-v4.3.sql`锛?
 
 [4.1.0]: https://github.com/user/todo/compare/v4.1.0...HEAD
