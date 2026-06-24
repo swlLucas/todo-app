@@ -874,3 +874,13 @@ git tag -a v4.2.0 -m "..."    # 创建带注释的 tag
 - `-AllowDirty` is an emergency-only override. It records `dirty=true` in `RELEASE.txt` and must be called out in handoff notes.
 - `/usr/todo` on the server is intentionally not a git checkout. The release tarball carries `RELEASE.txt` with `version`, `commit`, `tag`, `buildTime`, and `commitVerifiedByPackager=true`; `deploy.sh` prints these values after unpacking.
 - Production health/API verification is no longer a deployment gate. Do not run `/api/health` checks after deploy unless the user explicitly asks.
+
+## Deployment update 2026-06-25
+
+- toDo now deploys with a release-directory runtime layout instead of rebuilding app images on the server.
+- Server layout: `/usr/todo/releases/<tag>-<timestamp>/` contains `backend/app.jar`, `frontend/dist/`, `frontend/nginx/default.conf`, and `RELEASE.txt`; `/usr/todo/current` is a symlink to the active release.
+- `docker-compose.yml` keeps PostgreSQL, Redis, RabbitMQ, `todo-backend`, and `todo-frontend`, but app containers use fixed runtime images: `eclipse-temurin:17-jre-alpine` for the backend and `nginx:alpine` for the frontend. The app code is mounted from `/usr/todo/current`.
+- `deploy.ps1` builds locally, packages only runtime artifacts plus deployment metadata, uploads to `/usr/todo/.incoming`, and then runs `/usr/todo/deploy.sh`.
+- `deploy.sh` still performs the required production PostgreSQL snapshot, `pg_dump`, and container-side `pg_restore --list` verification before switching `current`.
+- App rollout no longer runs `docker build` and no longer runs `docker compose down`; it recreates only `backend` and `frontend` with `docker compose up -d --no-deps --force-recreate backend frontend`. Shared middleware containers remain running.
+- First-time PostgreSQL init files are now packaged under `/usr/todo/db/init/schema.sql` and `/usr/todo/create-auth-db.sh` because the server no longer needs the full source tree.

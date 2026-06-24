@@ -5,7 +5,10 @@ echo "===== Todo App deploy ====="
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 cd "$SCRIPT_DIR"
 
+PACKAGE_RELEASE_DIR="${1:-$SCRIPT_DIR/release}"
 BACKUP_DIR="$SCRIPT_DIR/backups/postgres"
+RELEASES_DIR="$SCRIPT_DIR/releases"
+CURRENT_LINK="$SCRIPT_DIR/current"
 BACKUP_TS="$(date +%Y%m%d_%H%M%S)"
 BACKUP_FILE="todo_db_${BACKUP_TS}.backup"
 SNAPSHOT_FILE="todo_db_${BACKUP_TS}_snapshot.txt"
@@ -17,6 +20,22 @@ RELEASE_FILE="$SCRIPT_DIR/RELEASE.txt"
 read_release_value() {
   local key="$1"
   grep -E "^${key}=" "$RELEASE_FILE" | head -n 1 | cut -d= -f2- | tr -d '\r'
+}
+
+require_file() {
+  local path="$1"
+  if [ ! -f "$path" ]; then
+    echo "Required file is missing: $path"
+    exit 1
+  fi
+}
+
+require_dir() {
+  local path="$1"
+  if [ ! -d "$path" ]; then
+    echo "Required directory is missing: $path"
+    exit 1
+  fi
 }
 
 if [ ! -f "$RELEASE_FILE" ]; then
@@ -45,6 +64,14 @@ else
   echo "/usr/todo is not a git workspace; trusting packager verification marker."
 fi
 
+require_file "$PACKAGE_RELEASE_DIR/backend/app.jar"
+require_dir "$PACKAGE_RELEASE_DIR/frontend/dist"
+require_file "$PACKAGE_RELEASE_DIR/frontend/dist/index.html"
+require_file "$PACKAGE_RELEASE_DIR/frontend/nginx/default.conf"
+require_file "$SCRIPT_DIR/docker-compose.yml"
+require_file "$SCRIPT_DIR/create-auth-db.sh"
+require_file "$SCRIPT_DIR/db/init/schema.sql"
+
 echo "Release version: $VERSION"
 echo "Release commit:  $COMMIT"
 echo "Release tag:     $TAG"
@@ -52,22 +79,7 @@ echo "Build time:      $BUILD_TIME"
 echo "Dirty package:   $DIRTY"
 echo ""
 
-shopt -s nullglob
-backend_jars=(todo-backend/target/todo-backend-*.jar)
-shopt -u nullglob
-if [ ${#backend_jars[@]} -eq 0 ]; then
-  echo "Backend jar not found. Build it first:"
-  echo "  cd todo-backend && mvn clean package -DskipTests"
-  exit 1
-fi
-
-if [ ! -d todo-vue/dist ]; then
-  echo "Frontend dist not found. Build it first:"
-  echo "  cd todo-vue && npm run build"
-  exit 1
-fi
-
-echo "[1/5] Backing up production database..."
+echo "[1/4] Backing up production database..."
 if ! docker ps --format '{{.Names}}' | grep -qx "$POSTGRES_CONTAINER"; then
   echo "$POSTGRES_CONTAINER is not running. Deployment is refused because no production backup can be made."
   exit 1
@@ -95,26 +107,31 @@ docker exec "$POSTGRES_CONTAINER" rm -f "/tmp/$BACKUP_FILE"
 echo "Database backup completed: $BACKUP_DIR/$BACKUP_FILE"
 echo "Production snapshot saved: $BACKUP_DIR/$SNAPSHOT_FILE"
 
-echo "[2/5] Building backend image..."
-docker build -t todo-backend:latest ./todo-backend
-echo "Backend image built"
+echo "[2/4] Installing release files..."
+SAFE_TAG="$(printf '%s' "$TAG" | tr -c 'A-Za-z0-9._-' '-')"
+RELEASE_NAME="${SAFE_TAG}-${BACKUP_TS}"
+TARGET_RELEASE="$RELEASES_DIR/$RELEASE_NAME"
 
-echo "[3/5] Building frontend image..."
-docker build -t todo-frontend:latest ./todo-vue
-echo "Frontend image built"
+mkdir -p "$RELEASES_DIR"
+rm -rf "$TARGET_RELEASE"
+mkdir -p "$TARGET_RELEASE"
+cp -a "$PACKAGE_RELEASE_DIR/." "$TARGET_RELEASE/"
+cp "$RELEASE_FILE" "$TARGET_RELEASE/RELEASE.txt"
 
-echo "[4/5] Starting services..."
-docker compose down --remove-orphans 2>/dev/null || true
-docker compose up -d
-echo "Services started"
+ln -sfn "$TARGET_RELEASE" "$CURRENT_LINK"
+echo "Current release: $TARGET_RELEASE"
 
-echo "[5/5] Production verification skipped by project rule."
+echo "[3/4] Starting runtime containers..."
+docker compose up -d --no-deps --force-recreate backend frontend
+echo "Runtime containers recreated"
+
+echo "[4/4] Production verification skipped by project rule."
 
 echo ""
 echo "===== Deployment completed ====="
 echo "URL: https://todo.5vvvl.top"
 echo "Release: version=$VERSION commit=$COMMIT tag=$TAG"
 echo ""
-echo "Logs:    docker compose logs -f"
-echo "Status:  docker compose ps"
-echo "Stop:    docker compose down"
+echo "Logs:     docker compose logs -f backend frontend"
+echo "Status:   docker compose ps"
+echo "Rollback: ln -sfn $RELEASES_DIR/<previous-release> current && docker compose up -d --no-deps --force-recreate backend frontend"

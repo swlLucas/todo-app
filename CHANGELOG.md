@@ -7,6 +7,15 @@
 
 ## [Unreleased]
 
+## [5.3.2] - 2026-06-25
+
+### Changed
+- Package local build artifacts for production deployment and run backend/frontend containers from the installed release directory.
+- Skip post-deploy production verification by default, matching the current release rule.
+
+### Fixed
+- Make `deploy.ps1` remote staging cleanup work when the incoming directory is empty under zsh.
+
 ## [5.3.1] - 2026-06-25
 
 ### Changed

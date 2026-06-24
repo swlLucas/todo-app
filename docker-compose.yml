@@ -1,6 +1,5 @@
-# Todo App v4.0
-# 所有密钥从同目录 .env 读取（参考 .env.example）
-
+# Todo App runtime stack
+# Secrets are read from .env in this directory.
 services:
 
   postgres:
@@ -14,7 +13,7 @@ services:
       TZ: Asia/Shanghai
     volumes:
       - /data/postgres:/var/lib/postgresql/data
-      - ./todo-backend/src/main/resources/schema.sql:/docker-entrypoint-initdb.d/01_todo_schema.sql:ro
+      - ./db/init/schema.sql:/docker-entrypoint-initdb.d/01_todo_schema.sql:ro
       - ./create-auth-db.sh:/docker-entrypoint-initdb.d/02_create_auth_db.sh:ro
     ports:
       - "127.0.0.1:5432:5432"
@@ -68,9 +67,11 @@ services:
       - todo-net
 
   backend:
-    image: todo-backend:latest
+    image: eclipse-temurin:17-jre-alpine
     container_name: todo-backend
     restart: unless-stopped
+    working_dir: /app
+    command: ["java", "-Xms256m", "-Xmx512m", "-jar", "/app/app.jar"]
     environment:
       SPRING_PROFILES_ACTIVE: prod
       DB_USERNAME: ${DB_USERNAME:-postgres}
@@ -87,6 +88,8 @@ services:
       SSE_TICKET_TTL_SECONDS: ${SSE_TICKET_TTL_SECONDS:-60}
       SSE_ALLOW_TOKEN_QUERY_FALLBACK: ${SSE_ALLOW_TOKEN_QUERY_FALLBACK:-false}
       TZ: Asia/Shanghai
+    volumes:
+      - ./current/backend/app.jar:/app/app.jar:ro
     depends_on:
       postgres:
         condition: service_healthy
@@ -104,9 +107,12 @@ services:
       start_period: 40s
 
   frontend:
-    image: todo-frontend:latest
+    image: nginx:alpine
     container_name: todo-frontend
     restart: unless-stopped
+    volumes:
+      - ./current/frontend/dist:/usr/share/nginx/html:ro
+      - ./current/frontend/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
     ports:
       - "127.0.0.1:3000:80"
     depends_on:
