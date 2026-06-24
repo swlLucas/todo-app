@@ -8,6 +8,7 @@
 
 - 本项目会与 Claude Code 同步开发；每次更新项目代码、配置、数据库迁移、部署流程或重要开发约定时，必须同步更新 `AGENTS.md` 和 `CLAUDE.md`，确保两侧上下文保持一致。
 - Codex 配置位于 `C:\Users\17826\.codex\`，默认使用 `gpt-5.5` 模型；Codex 和 Claude Code 通过 git 共享代码，通过各自的 `AGENTS.md` / `CLAUDE.md` 共享项目上下文。
+- **2026-06-25 起的新规则**：修改代码后默认不执行本地测试、不执行生产环境验证；完成代码变更后直接按发布流程部署到生产环境。只有用户明确要求测试/验证时，才运行 `mvn test`、`npm run build`、`curl /api/health` 等测试或验证命令。
 
 ## 技术栈
 
@@ -285,7 +286,7 @@ todo-v4.1/
 
 ## 测试
 
-> **测试方式**：本地测试由开发者手动运行环境并测试，测试结果发送给 Codex，由 Codex 分析问题并提供修复方案。
+> **当前规则**：默认取消本地测试和生产测试。Codex/Claude 修改代码后直接部署生产环境，不主动运行本地测试、前端构建验证、OpenAPI 生成验证或线上 health/API 验证；除非用户明确要求测试或排查问题。
 
 ### 当前覆盖
 | 模块 | 类型 | 用例数 |
@@ -311,6 +312,7 @@ Stats、Anime、Tag、Template、Data、SubTask、Notification、Sse 模块暂�
 - 使用 `assertj` 断言（已有 `assertThat` 风格）
 - 命名：`methodName_scenario_expectedResult`（如 `register_duplicateUsername_throws`）
 - Service 使用 MyBatis-Plus Lambda 查询的测试需要在 `@BeforeAll` 初始化 `TableInfoHelper`
+- 上述规范仅在用户明确要求补测试/跑测试时适用；常规改动不以测试作为上线前置条件。
 
 ---
 
@@ -351,22 +353,19 @@ npx vue-tsc --noEmit
 ### 部署流程
 
 > 线上部署会先自动备份生产库：服务器端 `deploy.sh` 在构建/重启服务前记录 `users/tasks/audit_logs` 计数快照，执行 `pg_dump`，并用 `pg_restore --list` 验证备份文件可读。备份文件保存到 `/usr/todo/backups/postgres/todo_db_<YYYYMMDD_HHMMSS>.backup`，快照保存为同目录 `_snapshot.txt`。如果 `todo-postgres` 未运行、快照失败、备份为空或验证失败，部署必须中止。
+> 当前发布规则：代码修改完成后直接部署生产；不要求本地测试，不要求上线后 health/API 验证。生产库自动备份仍保留为部署前置保护。
 
 ```bash
-# 1. 确保构建产物存在
-cd todo-backend && mvn clean package -DskipTests
-cd todo-vue && npm run build
-
-# 2. 确认 CHANGELOG.md 已更新，工作区干净
+# 1. 确认 CHANGELOG.md 已更新，工作区干净
 git status
 
-# 3. 在项目根目录执行部署脚本（会提示输入版本号）
+# 2. 在项目根目录执行部署脚本
 .\deploy.ps1 -Version v4.4.0
 
 # 或手动部署：
 bash deploy.sh
 
-# 4. 部署成功后推送 tag
+# 3. 部署成功后推送 tag
 git push origin main --tags
 
 # 访问 https://todo.5vvvl.top
@@ -782,7 +781,7 @@ codegraph impact TaskController
 3. [ ] 后端测试通过：`cd todo-backend && mvn test`
 4. [ ] 前端构建通过：`cd todo-vue && npm run build`
 5. [ ] 运行部署：`.\deploy.ps1 -Version vX.Y.Z`
-6. [ ] 验证线上：`curl https://todo.5vvvl.top/api/health`
+6. [ ] 直接部署生产：`.\deploy.ps1`
 7. [ ] 推送 tag：`git push origin main --tags`（如有 remote）
 
 ### 常用 Git 操作
@@ -876,5 +875,5 @@ git tag -a v4.2.0 -m "..."    # 创建带注释的 tag
 - The single source of truth for the toDo release version is `todo-vue/package.json`. Run `scripts/prepare-release.ps1` to sync `todo-backend/pom.xml`, `todo-vue/package-lock.json`, and `CHANGELOG.md`.
 - Production deployment must be based on a committed and tagged release. The default `deploy.ps1` path refuses a dirty working tree, a missing `v<version>` tag, or a tag that does not point at `HEAD`.
 - `-AllowDirty` is an emergency-only override. It records `dirty=true` in `RELEASE.txt` and must be called out in handoff notes.
-- `/usr/todo` on the server is intentionally not a git checkout. The release tarball carries `RELEASE.txt` with `version`, `commit`, `tag`, `buildTime`, and `commitVerifiedByPackager=true`; `deploy.sh` prints these values and verifies health metadata after container restart.
-- `/api/health` must return `data.version`, `data.commit`, `data.tag`, and `data.buildTime`. A production deploy is not accepted unless these match the release package.
+- `/usr/todo` on the server is intentionally not a git checkout. The release tarball carries `RELEASE.txt` with `version`, `commit`, `tag`, `buildTime`, and `commitVerifiedByPackager=true`; `deploy.sh` prints these values after unpacking.
+- Production health/API verification is no longer a deployment gate. Do not run `/api/health` checks after deploy unless the user explicitly asks.

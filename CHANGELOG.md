@@ -7,6 +7,9 @@
 
 ## [Unreleased]
 
+### Changed
+- Update project deployment rule: skip local tests and production health/API verification by default; deploy code changes directly to production unless testing is explicitly requested.
+
 ## [5.3.0] - 2026-06-25
 
 ### Added

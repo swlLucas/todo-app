@@ -108,34 +108,7 @@ docker compose down --remove-orphans 2>/dev/null || true
 docker compose up -d
 echo "Services started"
 
-echo "[5/5] Verifying local health metadata..."
-for i in $(seq 1 30); do
-  if HEALTH="$(curl -fsS http://127.0.0.1:3000/api/health 2>/dev/null)"; then
-    break
-  fi
-  sleep 2
-done
-
-if [ -z "${HEALTH:-}" ]; then
-  echo "Health check did not respond after deployment."
-  exit 1
-fi
-
-echo "$HEALTH" | grep -q "\"version\":\"$VERSION\"" || {
-  echo "Health version mismatch. Expected $VERSION"
-  echo "$HEALTH"
-  exit 1
-}
-echo "$HEALTH" | grep -q "\"commit\":\"$COMMIT\"" || {
-  echo "Health commit mismatch. Expected $COMMIT"
-  echo "$HEALTH"
-  exit 1
-}
-echo "$HEALTH" | grep -q "\"tag\":\"$TAG\"" || {
-  echo "Health tag mismatch. Expected $TAG"
-  echo "$HEALTH"
-  exit 1
-}
+echo "[5/5] Production verification skipped by project rule."
 
 echo ""
 echo "===== Deployment completed ====="

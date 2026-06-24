@@ -179,22 +179,6 @@ chmod +x deploy.sh
   if ($LASTEXITCODE -ne 0) { throw 'remote deploy failed.' }
 }
 
-function Assert-ProductionHealth($Release) {
-  Write-Host "===== [5/5] Verifying production health =====" -ForegroundColor Cyan
-  $health = Invoke-RestMethod -Uri $HealthUrl -TimeoutSec 30
-  $data = $health.data
-  if ($data.version -ne $Release.Version) {
-    throw "Production version mismatch: expected $($Release.Version), got $($data.version)"
-  }
-  if ($data.commit -ne $Release.Commit) {
-    throw "Production commit mismatch: expected $($Release.Commit), got $($data.commit)"
-  }
-  if ($data.tag -ne $Release.Tag) {
-    throw "Production tag mismatch: expected $($Release.Tag), got $($data.tag)"
-  }
-  Write-Host "Production verified: version=$($data.version), commit=$($data.commit), tag=$($data.tag)" -ForegroundColor Green
-}
-
 Push-Location $RepoRoot
 try {
   $version = Read-FrontendVersion
@@ -212,7 +196,6 @@ try {
   Invoke-Build $release
   New-Tarball
   Invoke-RemoteDeploy
-  Assert-ProductionHealth $release
 
   Write-Host ''
   Write-Host '===== Deployment completed =====' -ForegroundColor Green
