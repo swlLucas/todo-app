@@ -887,3 +887,10 @@ git tag -a v4.2.0 -m "..."    # 创建带注释的 tag
 - `deploy.sh` still performs the required production PostgreSQL snapshot, `pg_dump`, and container-side `pg_restore --list` verification before switching `current`.
 - App rollout no longer runs `docker build` and no longer runs `docker compose down`; it recreates only `backend` and `frontend` with `docker compose up -d --no-deps --force-recreate backend frontend`. Shared middleware containers remain running.
 - First-time PostgreSQL init files are now packaged under `/usr/todo/db/init/schema.sql` and `/usr/todo/create-auth-db.sh` because the server no longer needs the full source tree.
+
+## Login visual direction (2026-07-13)
+
+- `todo-vue/src/views/LoginView.vue` uses the portal-aligned "Island Training Log" visual: a bright sky and floating training island paired with a warm manga-paper account card.
+- Keep the artwork original and code-native (CSS/SVG-like shapes); do not add official anime logos, character artwork, screenshots, or Dragon Ball imagery.
+- The login and registration presentation may evolve, but must continue to use the existing Pinia auth actions and independent auth-server protocol (`appCode: "todo"`). Preserve registration, forgot-password navigation, token storage, and post-login routing behavior.
+- Respect `prefers-reduced-motion`, maintain keyboard-accessible form controls, and keep the small-screen layout usable without relying on the decorative island scene.
