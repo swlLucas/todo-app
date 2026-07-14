@@ -1,174 +1,186 @@
 <template>
-  <main class="training-login">
-    <div class="sky" aria-hidden="true">
-      <span class="sun"></span>
-      <span class="cloud cloud-one"></span>
-      <span class="cloud cloud-two"></span>
-      <span class="cloud cloud-three"></span>
-      <span class="speed-line line-one"></span>
-      <span class="speed-line line-two"></span>
-      <span class="speed-line line-three"></span>
-    </div>
+  <main class="login-page">
+    <picture v-if="!backgroundFailed" class="scene" aria-hidden="true">
+      <source :srcset="backgroundAvif" type="image/avif">
+      <img
+        :src="backgroundWebp"
+        alt=""
+        fetchpriority="high"
+        decoding="async"
+        @error="backgroundFailed = true"
+      >
+    </picture>
+    <div class="scene-shade" aria-hidden="true"></div>
 
-    <section class="island-story" aria-label="今日修行计划">
-      <div class="story-copy">
-        <p class="story-kicker">TODO · ISLAND TRAINING LOG</p>
-        <h1>把今天的事，<br><span>一件件完成。</span></h1>
-        <p class="story-lead">整理任务、保持专注，让每一次打勾都成为新的修行进度。</p>
-        <div class="training-stats" aria-hidden="true">
-          <span><b>01</b> 登上小岛</span>
-          <i></i>
-          <span><b>02</b> 领取任务</span>
-          <i></i>
-          <span><b>03</b> 今日达成</span>
-        </div>
-      </div>
+    <header class="topbar">
+      <a class="brand" href="https://5vvvl.top" aria-label="5V 门户">
+        <span class="brand-mark">5V</span>
+        <span>5V / toDo</span>
+      </a>
+      <a class="portal-link" href="https://5vvvl.top">
+        返回门户 <span aria-hidden="true">›</span>
+      </a>
+    </header>
 
-      <div class="floating-island" aria-hidden="true">
-        <div class="island-top">
-          <span class="palm palm-left"><i></i><b></b></span>
-          <span class="palm palm-right"><i></i><b></b></span>
-          <div class="training-hut">
-            <span class="hut-roof"></span>
-            <span class="hut-door"></span>
-            <span class="hut-window"></span>
-            <strong>TODO</strong>
-          </div>
-          <span class="flag"><i></i><b>✓</b></span>
-        </div>
-        <div class="island-rock"></div>
-        <span class="island-shadow"></span>
-      </div>
+    <section class="hero-copy" aria-labelledby="login-slogan">
+      <span class="spark" aria-hidden="true"></span>
+      <h1 id="login-slogan">今天，也向前一步。</h1>
+      <span class="hero-stroke" aria-hidden="true"></span>
     </section>
 
-    <section class="login-zone">
-      <div class="paper-card">
-        <span class="paper-tape tape-left" aria-hidden="true"></span>
-        <span class="paper-tape tape-right" aria-hidden="true"></span>
-        <div class="card-stamp" aria-hidden="true">修<br><small>TRAINING</small></div>
+    <section class="account-panel-shell" aria-label="账号入口">
+      <div class="scroll-seal" aria-hidden="true">
+        <span class="scroll-paper"></span>
+        <span class="seal-knot">修</span>
+      </div>
 
-        <header class="card-header">
-          <p>{{ mode === 'login' ? 'WELCOME BACK, TRAINEE!' : 'NEW TRAINEE RECORD' }}</p>
-          <h2>{{ mode === 'login' ? '修行签到处' : '加入修行计划' }}</h2>
-          <span>{{ mode === 'login' ? '填写通行凭据，继续今天的任务。' : '建立你的个人档案，开始第一项任务。' }}</span>
+      <div class="account-panel">
+        <div class="panel-progress" aria-hidden="true">
+          <span class="progress-bolt">ϟ</span>
+          <span class="progress-track"><i></i><i></i><i></i></span>
+        </div>
+
+        <div class="panel-content">
+        <header class="panel-heading">
+          <p>{{ mode === 'login' ? 'WELCOME BACK' : 'BEGIN YOUR JOURNEY' }}</p>
+          <h2>{{ mode === 'login' ? '登录你的修行计划' : '建立你的修行计划' }}</h2>
+          <span aria-hidden="true"></span>
         </header>
 
-        <Transition name="err">
+        <Transition name="notice">
           <div v-if="error" class="error-banner" role="alert">
-            <strong>!</strong><span>{{ error }}</span>
+            <span aria-hidden="true">!</span>{{ error }}
           </div>
         </Transition>
 
-        <div class="mode-tabs" role="tablist" aria-label="账户操作">
-          <button type="button" :class="{ active: mode === 'login' }" @click="switchMode('login')">登录</button>
-          <button type="button" :class="{ active: mode === 'register' }" @click="switchMode('register')">注册账号</button>
-        </div>
-
         <form novalidate @submit.prevent="submit">
-          <div class="field" :class="{ focused: focusedField === 'username' }">
-            <label for="ln-username"><b>01</b> 用户名</label>
-            <input
-              id="ln-username"
-              v-model.trim="username"
-              type="text"
-              :class="{ 'input-err': fieldErrors.username }"
-              autocomplete="username"
-              autocorrect="off"
-              autocapitalize="off"
-              spellcheck="false"
-              placeholder="输入你的修行代号"
-              @focus="focusedField = 'username'"
-              @blur="focusedField = ''; touchField('username')"
-            >
-            <p v-if="fieldErrors.username" class="field-err">{{ fieldErrors.username }}</p>
+          <div class="field">
+            <label for="login-username">账号</label>
+            <div class="input-shell" :class="{ invalid: fieldErrors.username }">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 21a8 8 0 0 0-16 0M12 13a5 5 0 1 0 0-10 5 5 0 0 0 0 10Z"/></svg>
+              <input
+                id="login-username"
+                v-model.trim="username"
+                type="text"
+                autocomplete="username"
+                autocorrect="off"
+                autocapitalize="off"
+                spellcheck="false"
+                placeholder="请输入账号"
+                @blur="touchField('username')"
+              >
+            </div>
+            <p v-if="fieldErrors.username" class="field-error">{{ fieldErrors.username }}</p>
           </div>
 
           <Transition name="field-slide">
-            <div v-if="mode === 'register'" class="field" :class="{ focused: focusedField === 'email' }">
-              <label for="ln-email"><b>02</b> 电子邮箱</label>
-              <input
-                id="ln-email"
-                v-model.trim="email"
-                type="email"
-                :class="{ 'input-err': fieldErrors.email }"
-                autocomplete="email"
-                spellcheck="false"
-                placeholder="name@example.com"
-                @focus="focusedField = 'email'"
-                @blur="focusedField = ''; touchField('email')"
-              >
-              <p v-if="fieldErrors.email" class="field-err">{{ fieldErrors.email }}</p>
+            <div v-if="mode === 'register'" class="field">
+              <label for="login-email">电子邮箱</label>
+              <div class="input-shell" :class="{ invalid: fieldErrors.email }">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM3 7l9 7 9-7"/></svg>
+                <input
+                  id="login-email"
+                  v-model.trim="email"
+                  type="email"
+                  autocomplete="email"
+                  spellcheck="false"
+                  placeholder="name@example.com"
+                  @blur="touchField('email')"
+                >
+              </div>
+              <p v-if="fieldErrors.email" class="field-error">{{ fieldErrors.email }}</p>
             </div>
           </Transition>
 
-          <div class="field" :class="{ focused: focusedField === 'password' }">
-            <div class="label-row">
-              <label for="ln-password"><b>{{ mode === 'login' ? '02' : '03' }}</b> 密码</label>
-              <RouterLink v-if="mode === 'login'" to="/forgot-password" class="forgot">忘记密码？</RouterLink>
-            </div>
-            <div class="password-wrap" :class="{ 'input-err': fieldErrors.password }">
+          <div class="field">
+            <label for="login-password">密码</label>
+            <div class="input-shell password-shell" :class="{ invalid: fieldErrors.password }">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 10h12v11H6zM8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg>
               <input
-                id="ln-password"
+                id="login-password"
                 v-model="password"
                 :type="showPwd ? 'text' : 'password'"
                 :autocomplete="mode === 'login' ? 'current-password' : 'new-password'"
-                placeholder="至少 6 位密码"
-                @focus="focusedField = 'password'"
-                @blur="focusedField = ''; touchField('password')"
+                placeholder="请输入密码"
+                @blur="touchField('password')"
               >
-              <button type="button" class="eye-toggle" :aria-label="showPwd ? '隐藏密码' : '显示密码'" @click="showPwd = !showPwd">
-                {{ showPwd ? '隐藏' : '查看' }}
+              <button
+                type="button"
+                class="eye-toggle"
+                :aria-label="showPwd ? '隐藏密码' : '显示密码'"
+                :aria-pressed="showPwd"
+                @click="showPwd = !showPwd"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
               </button>
+              <span class="focus-bolt" aria-hidden="true">ϟ</span>
             </div>
-            <p v-if="fieldErrors.password" class="field-err">{{ fieldErrors.password }}</p>
+            <p v-if="fieldErrors.password" class="field-error">{{ fieldErrors.password }}</p>
             <Transition name="field-slide">
-              <div v-if="mode === 'register' && password.length > 0" class="strength-row">
-                <div class="strength-bars">
-                  <span v-for="i in 4" :key="i" :class="['bar', strengthLevel >= i ? `bar-${strengthColor}` : '']"></span>
-                </div>
-                <span>{{ strengthLabel }}</span>
+              <div v-if="mode === 'register' && password" class="strength-row">
+                <span class="strength-bars">
+                  <i v-for="i in 4" :key="i" :class="{ active: strengthLevel >= i }"></i>
+                </span>
+                {{ strengthLabel }}
               </div>
             </Transition>
           </div>
 
           <Transition name="field-slide">
-            <div v-if="mode === 'register'" class="field" :class="{ focused: focusedField === 'inviteCode' }">
-              <label for="ln-invite"><b>04</b> 邀请码 <small>选填</small></label>
-              <input
-                id="ln-invite"
-                v-model.trim="inviteCode"
-                type="text"
-                autocomplete="off"
-                autocapitalize="characters"
-                spellcheck="false"
-                placeholder="管理员提供的邀请码"
-                @focus="focusedField = 'inviteCode'"
-                @blur="focusedField = ''"
-              >
+            <div v-if="mode === 'register'" class="field">
+              <label for="login-invite">邀请码 <small>选填</small></label>
+              <div class="input-shell">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16v12H4zM12 8v12M4 13h16M8 8c-3 0-3-4-1-4 3 0 5 4 5 4s2-4 5-4c2 0 2 4-1 4"/></svg>
+                <input
+                  id="login-invite"
+                  v-model.trim="inviteCode"
+                  type="text"
+                  autocomplete="off"
+                  autocapitalize="characters"
+                  spellcheck="false"
+                  placeholder="管理员提供的邀请码"
+                >
+              </div>
             </div>
           </Transition>
 
-          <button type="submit" class="submit-button" :class="{ loading }" :disabled="loading">
-            <span>{{ mode === 'login' ? '开始今日修行' : '建立修行档案' }}</span>
-            <i aria-hidden="true">→</i>
+          <div v-if="mode === 'login'" class="form-options">
+            <label class="remember-option" title="账号会保持登录，直到令牌到期或主动退出">
+              <input type="checkbox" checked disabled>
+              <span aria-hidden="true"></span>记住我
+            </label>
+            <RouterLink to="/forgot-password">忘记密码？</RouterLink>
+          </div>
+
+          <button type="submit" class="submit-button" :disabled="loading">
+            <span>{{ loading ? '正在验证…' : mode === 'login' ? '开始今天的修行' : '建立修行档案' }}</span>
           </button>
         </form>
 
-        <p class="card-footer">
-          {{ mode === 'login' ? '还没有账户？' : '已经有账户？' }}
+        <div class="security-note">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 5v6c0 5 3.4 9 8 11 4.6-2 8-6 8-11V5l-8-3Zm0 5v10m-3-4 3 3 3-3"/></svg>
+          安全登录 · 账号由 5VVVL 统一守护
+        </div>
+
+        <p class="mode-switch">
+          {{ mode === 'login' ? '还没有账号？' : '已经有账号？' }}
           <button type="button" @click="switchMode(mode === 'login' ? 'register' : 'login')">
-            {{ mode === 'login' ? '立即注册' : '返回登录' }}
+            {{ mode === 'login' ? '创建修行档案' : '返回登录' }}
           </button>
         </p>
+        </div>
       </div>
     </section>
   </main>
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
-import { useRouter, RouterLink } from 'vue-router'
+import { computed, ref } from 'vue'
+import { RouterLink, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+
+const backgroundAvif = 'https://img.5vvvl.top/todo/static/login/login-training-bg-v1.avif'
+const backgroundWebp = 'https://img.5vvvl.top/todo/static/login/login-training-bg-v1.webp'
 
 const router = useRouter()
 const authStore = useAuthStore()
@@ -176,7 +188,7 @@ const mode = ref<'login' | 'register'>('login')
 const loading = ref(false)
 const error = ref('')
 const showPwd = ref(false)
-const focusedField = ref('')
+const backgroundFailed = ref(false)
 const username = ref('')
 const email = ref('')
 const password = ref('')
@@ -184,41 +196,40 @@ const inviteCode = ref('')
 const touched = ref({ username: false, email: false, password: false })
 
 const strengthLevel = computed(() => {
-  const p = password.value
-  if (!p.length) return 0
-  let s = 0
-  if (p.length >= 8) s++
-  if (/[A-Z]/.test(p)) s++
-  if (/[0-9]/.test(p)) s++
-  if (/[^A-Za-z0-9]/.test(p)) s++
-  return s
+  const value = password.value
+  if (!value) return 0
+  let score = 0
+  if (value.length >= 8) score++
+  if (/[A-Z]/.test(value)) score++
+  if (/[0-9]/.test(value)) score++
+  if (/[^A-Za-z0-9]/.test(value)) score++
+  return score
 })
-const strengthColor = computed(() => ['', 'red', 'orange', 'yellow', 'green'][strengthLevel.value] || 'red')
-const strengthLabel = computed(() => ['', '太弱', '一般', '较强', '强'][strengthLevel.value] || '')
+const strengthLabel = computed(() => ['', '较弱', '一般', '较强', '强'][strengthLevel.value] || '较弱')
 
 const fieldErrors = computed(() => {
-  const e: Record<string, string> = {}
+  const errors: Record<string, string> = {}
   if (touched.value.username) {
-    if (!username.value) e.username = '用户名不能为空'
-    else if (username.value.length < 3) e.username = '用户名至少需要 3 个字符'
+    if (!username.value) errors.username = '账号不能为空'
+    else if (username.value.length < 3) errors.username = '账号至少需要 3 个字符'
   }
   if (mode.value === 'register' && touched.value.email) {
-    if (!email.value) e.email = '电子邮箱不能为空'
-    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value)) e.email = '邮箱格式不正确'
+    if (!email.value) errors.email = '电子邮箱不能为空'
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value)) errors.email = '邮箱格式不正确'
   }
   if (touched.value.password) {
-    if (!password.value) e.password = '密码不能为空'
-    else if (password.value.length < 6) e.password = '密码至少需要 6 位'
+    if (!password.value) errors.password = '密码不能为空'
+    else if (password.value.length < 6) errors.password = '密码至少需要 6 位'
   }
-  return e
+  return errors
 })
 
-function touchField(f: 'username' | 'email' | 'password') {
-  touched.value[f] = true
+function touchField(field: 'username' | 'email' | 'password') {
+  touched.value[field] = true
 }
 
-function switchMode(m: 'login' | 'register') {
-  mode.value = m
+function switchMode(nextMode: 'login' | 'register') {
+  mode.value = nextMode
   error.value = ''
   inviteCode.value = ''
   touched.value = { username: false, email: false, password: false }
@@ -226,7 +237,7 @@ function switchMode(m: 'login' | 'register') {
 
 function validate(): string {
   touched.value = { username: true, email: true, password: true }
-  if (!username.value || username.value.length < 3) return '用户名至少需要 3 个字符'
+  if (!username.value || username.value.length < 3) return '账号至少需要 3 个字符'
   if (mode.value === 'register' && (!email.value || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value))) return '请输入有效的电子邮箱'
   if (!password.value || password.value.length < 6) return '密码至少需要 6 位'
   return ''
@@ -245,105 +256,174 @@ function submit() {
         inviteCode: inviteCode.value || undefined,
       })
   request.then(() => router.push('/'))
-    .catch((e: unknown) => { error.value = e instanceof Error ? e.message : '网络错误，请稍后重试' })
+    .catch((cause: unknown) => { error.value = cause instanceof Error ? cause.message : '网络错误，请稍后重试' })
     .finally(() => { loading.value = false })
 }
 </script>
 
 <style scoped>
-.training-login {
-  --ink: #25211c;
-  --paper: #fff5d9;
-  --orange: #f06a2a;
-  --orange-dark: #bc3b1f;
-  min-height: 100vh;
+.login-page {
+  --blue: #0758c9;
+  --navy: #082b61;
+  --paper: #fff8e6;
+  --gold: #f6b52e;
+  --red: #d84b35;
   position: relative;
+  min-height: 100svh;
   overflow: hidden;
-  display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(390px, .75fr);
-  color: var(--ink);
-  background: linear-gradient(180deg, #72c9f4 0%, #a5e2f6 57%, #47afd3 58%, #1782ad 100%);
-  font-family: "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+  color: var(--navy);
+  background-color: #0758c9;
+  font-family: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
 }
 
-.sky { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
-.sky::after {
-  content: ""; position: absolute; inset: 58% 0 0;
-  background: repeating-radial-gradient(ellipse at 30% 120%, rgba(255,255,255,.25) 0 2px, transparent 3px 21px);
-  opacity: .32;
+.scene, .scene img, .scene-shade { position: absolute; inset: 0; width: 100%; height: 100%; }
+.scene img { object-fit: cover; object-position: 50% 50%; }
+.scene-shade { pointer-events: none; background: linear-gradient(90deg, rgba(2,34,91,.12), transparent 45%, rgba(2,34,91,.08)); }
+
+.topbar {
+  position: absolute;
+  z-index: 3;
+  top: clamp(24px, 4.1vw, 64px);
+  left: clamp(25px, 3.2vw, 58px);
+  right: clamp(25px, 4.1vw, 72px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
 }
-.sun { position: absolute; width: 390px; height: 390px; border-radius: 50%; left: 12%; top: -145px; background: rgba(255,237,156,.6); box-shadow: 0 0 90px rgba(255,242,164,.6); }
-.cloud { position: absolute; height: 75px; width: 310px; border-radius: 60%; background: rgba(255,255,255,.78); filter: drop-shadow(0 16px 12px rgba(66,120,165,.12)); animation: cloud-drift 18s ease-in-out infinite alternate; }
-.cloud::before, .cloud::after { content: ""; position: absolute; background: inherit; border-radius: 50%; }
-.cloud::before { width: 130px; height: 130px; left: 45px; bottom: 2px; }
-.cloud::after { width: 170px; height: 110px; right: 25px; bottom: 0; }
-.cloud-one { left: -6%; top: 17%; transform: scale(.8); }
-.cloud-two { left: 39%; top: 9%; transform: scale(.55); animation-delay: -8s; opacity: .75; }
-.cloud-three { right: -7%; bottom: 18%; transform: scale(.75); animation-delay: -4s; opacity: .42; }
-@keyframes cloud-drift { to { margin-left: 32px; } }
+.brand, .portal-link { color: white; text-decoration: none; text-shadow: 0 2px 8px rgba(0,31,87,.26); }
+.brand { display: inline-flex; align-items: center; gap: 14px; font-size: clamp(19px, 1.55vw, 28px); font-weight: 900; letter-spacing: -.025em; }
+.brand-mark { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; color: #1458b7; background: white; font-size: 19px; font-style: italic; letter-spacing: -.12em; box-shadow: 0 8px 24px rgba(2,41,102,.18); }
+.portal-link { display: inline-flex; align-items: center; gap: 12px; font-size: 16px; font-weight: 750; }
+.portal-link span { font-size: 32px; font-weight: 300; line-height: .6; transition: transform .18s ease; }
+.portal-link:hover span { transform: translateX(4px); }
 
-.speed-line { position: absolute; height: 2px; width: 180px; background: linear-gradient(90deg, transparent, rgba(255,255,255,.8), transparent); transform: rotate(-12deg); opacity: .5; }
-.line-one { left: 5%; top: 44%; }.line-two { left: 48%; top: 31%; width: 110px; }.line-three { left: 34%; bottom: 24%; width: 140px; }
+.hero-copy { position: absolute; z-index: 2; left: clamp(72px, 10vw, 184px); top: 22.5%; color: white; text-shadow: 0 7px 10px rgba(4,38,89,.34); }
+.hero-copy h1 { margin: 0; font-size: clamp(42px, 4.5vw, 80px); font-weight: 950; line-height: 1.1; letter-spacing: .025em; white-space: nowrap; }
+.spark { position: absolute; left: -28px; top: -58px; width: 20px; height: 44px; background: #ffd93e; clip-path: polygon(50% 0, 68% 36%, 100% 50%, 68% 64%, 50% 100%, 32% 64%, 0 50%, 32% 36%); filter: drop-shadow(0 3px 4px rgba(74,67,0,.2)); }
+.hero-stroke { display: block; width: 145px; height: 13px; margin: 13px 0 0 3px; background: #ffd938; clip-path: polygon(0 38%, 100% 0, 96% 55%, 6% 100%); transform: rotate(-2deg); }
 
-.island-story, .login-zone { position: relative; z-index: 1; }
-.island-story { min-height: 100vh; padding: clamp(52px, 7vw, 100px) 4vw 40px 6vw; display: flex; flex-direction: column; justify-content: space-between; }
-.story-copy { max-width: 690px; text-shadow: 0 2px rgba(255,255,255,.35); }
-.story-kicker { display: inline-block; margin: 0 0 18px; padding: 7px 12px; border: 2px solid var(--ink); background: #ffd04a; font: 800 12px/1 monospace; letter-spacing: .13em; transform: rotate(-1deg); box-shadow: 4px 4px 0 var(--ink); }
-.story-copy h1 { margin: 0; font-size: clamp(46px, 5.2vw, 86px); line-height: .98; letter-spacing: -.055em; font-weight: 950; }
-.story-copy h1 span { color: #fff7d8; -webkit-text-stroke: 2px var(--ink); filter: drop-shadow(5px 5px 0 var(--orange)); }
-.story-lead { width: min(520px, 80%); margin: 25px 0 0; font-size: 16px; line-height: 1.8; font-weight: 650; }
-.training-stats { display: flex; align-items: center; gap: 12px; margin-top: 27px; font-size: 12px; font-weight: 800; }
-.training-stats span { display: flex; align-items: center; gap: 6px; }.training-stats b { color: var(--orange-dark); font-family: monospace; }
-.training-stats i { width: 34px; border-top: 2px dashed rgba(37,33,28,.5); }
+.account-panel-shell {
+  position: absolute;
+  z-index: 2;
+  top: 18.3%;
+  right: clamp(4.5%, 7.8vw, 150px);
+  width: min(36.5vw, 590px);
+  min-width: 490px;
+  min-height: 630px;
+  max-height: 76vh;
+}
+.account-panel {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: inherit;
+  max-height: inherit;
+  background: var(--paper);
+  border: 4px solid var(--navy);
+  border-radius: 15px 15px 22px 15px;
+  box-shadow: 0 18px 44px rgba(3,33,89,.22), inset 0 0 70px rgba(237,193,96,.11);
+  clip-path: polygon(4% 0, 96% 0, 96% 1.5%, 100% 1.5%, 100% 96%, 97% 96%, 97% 100%, 3% 100%, 3% 98.5%, 0 98.5%, 0 3%, 2% 3%, 2% 1%);
+}
+.account-panel::before { content: ""; position: absolute; inset: 11px; pointer-events: none; border: 1px solid rgba(8,43,97,.36); clip-path: inherit; }
+.panel-content { position: relative; z-index: 2; box-sizing: border-box; height: 100%; overflow-y: auto; padding: 100px 64px 26px; scrollbar-width: none; }
+.panel-content::-webkit-scrollbar { display: none; }
+.scroll-seal { position: absolute; z-index: 4; left: 50%; top: -64px; width: 142px; height: 142px; transform: translateX(-50%); border: 4px solid var(--navy); border-radius: 50%; background: rgba(255,248,230,.96); box-shadow: 0 7px 0 rgba(8,43,97,.12); }
+.scroll-paper { position: absolute; left: 43px; top: 16px; width: 55px; height: 106px; border: 4px solid var(--navy); border-radius: 8px; background: linear-gradient(90deg, #e8c884, #fff1c3 50%, #dba861); transform: rotate(34deg); box-shadow: inset 0 0 0 5px rgba(166,76,37,.22); }
+.seal-knot { position: absolute; z-index: 2; left: 43px; top: 62px; display: grid; place-items: center; width: 53px; height: 53px; border: 4px solid #a92e22; border-radius: 50%; color: #a92e22; background: #f3d87f; font: 900 25px/1 serif; transform: rotate(-9deg); }
+.panel-progress { position: absolute; z-index: 3; top: 38px; right: 17px; bottom: 35px; width: 20px; }
+.progress-bolt { display: block; color: var(--navy); font-size: 28px; font-weight: 900; transform: rotate(7deg); }
+.progress-track { position: absolute; top: 46px; bottom: 0; left: 4px; width: 14px; border-radius: 9px; background: var(--gold); box-shadow: inset 0 0 0 2px rgba(255,255,255,.45); }
+.progress-track i { display: block; height: 27%; margin-top: 7px; border-bottom: 1px solid rgba(255,255,255,.9); }
 
-.floating-island { position: relative; width: min(650px, 73vw); height: 300px; margin: -40px 0 -8px max(1vw, 20px); animation: island-float 5s ease-in-out infinite; }
-.island-top { position: absolute; z-index: 2; left: 4%; right: 4%; bottom: 90px; height: 105px; border: 4px solid var(--ink); border-radius: 50%; background: radial-gradient(ellipse at 50% 25%, #b8db5e 0 35%, #6da43d 61%, #3f792f 100%); box-shadow: inset 0 -18px 0 rgba(49,102,48,.3); }
-.island-rock { position: absolute; left: 12%; right: 12%; bottom: 13px; height: 145px; clip-path: polygon(0 0, 100% 0, 80% 72%, 58% 100%, 31% 82%); background: repeating-linear-gradient(112deg, #bd7a4c 0 18px, #955338 20px 36px); border-top: 3px solid var(--ink); filter: drop-shadow(0 14px 0 rgba(24,72,100,.24)); }
-.island-shadow { position: absolute; bottom: 0; left: 24%; width: 52%; height: 20px; border-radius: 50%; background: rgba(10,62,92,.27); filter: blur(5px); }
-.training-hut { position: absolute; left: 44%; bottom: 49%; width: 155px; height: 108px; border: 4px solid var(--ink); border-radius: 9px 9px 4px 4px; background: #f49b88; box-shadow: inset 0 -12px rgba(198,71,71,.18); }
-.hut-roof { position: absolute; left: -20px; top: -40px; width: 190px; height: 53px; background: repeating-linear-gradient(180deg,#e74b35 0 9px,#a92f27 10px 12px); border: 4px solid var(--ink); clip-path: polygon(10% 100%, 23% 0, 78% 0, 96% 100%); }
-.hut-door { position: absolute; width: 36px; height: 58px; right: 21px; bottom: 0; background: #50a8bc; border: 3px solid var(--ink); }
-.hut-window { position: absolute; width: 38px; height: 31px; left: 20px; bottom: 28px; background: #fff0a8; border: 3px solid var(--ink); box-shadow: inset 17px 0 0 -15px var(--ink), inset 0 15px 0 -13px var(--ink); }
-.training-hut strong { position: absolute; left: 24px; top: 10px; font: 950 13px/1 monospace; transform: rotate(-4deg); }
-.palm { position: absolute; width: 8px; height: 112px; bottom: 50%; background: #795232; border: 2px solid var(--ink); border-radius: 50%; transform-origin: bottom; }
-.palm-left { left: 28%; transform: rotate(-7deg); }.palm-right { right: 17%; transform: rotate(9deg) scale(.8); }
-.palm i, .palm b { position: absolute; left: 50%; top: -5px; width: 82px; height: 32px; background: #3d9d46; border: 3px solid var(--ink); border-radius: 100% 10% 100% 10%; transform-origin: left center; }
-.palm i { transform: rotate(-28deg); }.palm b { transform: rotate(145deg); }
-.flag { position: absolute; left: 18%; bottom: 62%; height: 120px; border-left: 5px solid var(--ink); }.flag i { position: absolute; left: 0; top: 4px; width: 62px; height: 40px; background: #ffd447; border: 3px solid var(--ink); clip-path: polygon(0 0,100% 0,82% 50%,100% 100%,0 100%); }.flag b { position: absolute; left: 20px; top: 9px; z-index: 1; font-size: 23px; }
-@keyframes island-float { 50% { transform: translateY(-9px) rotate(.3deg); } }
-
-.login-zone { display: flex; align-items: center; justify-content: center; padding: 34px clamp(28px, 4vw, 76px) 34px 12px; background: linear-gradient(90deg, transparent, rgba(18,74,110,.16)); }
-.paper-card { position: relative; width: min(440px, 100%); max-height: calc(100vh - 44px); overflow: auto; padding: 45px 44px 32px; background-color: var(--paper); background-image: linear-gradient(rgba(89,65,36,.045) 1px,transparent 1px), linear-gradient(90deg,rgba(89,65,36,.025) 1px,transparent 1px); background-size: 5px 5px; border: 3px solid var(--ink); box-shadow: 13px 14px 0 rgba(37,33,28,.9), 0 30px 60px rgba(11,62,94,.28); transform: rotate(.3deg); }
-.paper-card::after { content: ""; position: absolute; inset: 9px; pointer-events: none; border: 1px dashed rgba(85,63,38,.24); }
-.paper-tape { position: absolute; z-index: 2; top: -16px; width: 88px; height: 34px; background: rgba(255,217,98,.76); border: 1px solid rgba(94,71,31,.25); }
-.tape-left { left: -24px; transform: rotate(-7deg); }.tape-right { right: -20px; transform: rotate(8deg); }
-.card-stamp { position: absolute; z-index: 1; right: 35px; top: 42px; width: 68px; height: 68px; border: 3px double rgba(190,59,34,.7); color: rgba(190,59,34,.78); border-radius: 50%; text-align: center; font: 900 27px/30px serif; padding-top: 6px; transform: rotate(10deg); }
-.card-stamp small { display: block; font: 700 7px/1 monospace; letter-spacing: .08em; }
-.card-header { position: relative; z-index: 1; padding-right: 76px; }
-.card-header p { margin: 0 0 7px; font: 800 10px/1 monospace; letter-spacing: .1em; color: var(--orange-dark); }
-.card-header h2 { margin: 0 0 7px; font-size: 31px; line-height: 1.1; font-weight: 950; letter-spacing: -.04em; }.card-header span { color: #776a55; font-size: 12px; font-weight: 650; }
-.mode-tabs { position: relative; z-index: 1; display: flex; gap: 7px; margin: 23px 0 21px; padding-bottom: 8px; border-bottom: 3px solid var(--ink); }
-.mode-tabs button { flex: 1; padding: 10px 8px; border: 2px solid transparent; background: transparent; color: #756a57; font-weight: 900; cursor: pointer; }.mode-tabs button.active { color: var(--paper); background: var(--ink); border-color: var(--ink); clip-path: polygon(3% 0,100% 4%,97% 100%,0 95%); }
-form, .card-footer, .error-banner { position: relative; z-index: 1; }
-.field { margin-bottom: 17px; }.field label { display: block; margin-bottom: 6px; font-size: 12px; font-weight: 900; letter-spacing: .04em; }.field label b { display: inline-grid; place-items: center; width: 23px; height: 20px; margin-right: 5px; background: #ffd44e; border: 2px solid var(--ink); font: 900 9px/1 monospace; transform: rotate(-3deg); }.field label small { color: #82745e; font-weight: 600; }
-.field input { box-sizing: border-box; width: 100%; height: 47px; padding: 0 13px; border: 2px solid var(--ink); border-radius: 2px; outline: none; color: var(--ink); background: rgba(255,255,255,.45); font: 650 14px/1 inherit; box-shadow: 4px 4px 0 rgba(37,33,28,.13); transition: transform .15s, box-shadow .15s, background .15s; }.field input::placeholder { color: #a09378; }.field input:focus { background: #fffdf3; box-shadow: 5px 5px 0 #f5ae35; transform: translate(-1px,-1px); }.field input.input-err, .password-wrap.input-err input { border-color: #b93327; }
-.label-row { display: flex; align-items: center; justify-content: space-between; }.forgot { color: var(--orange-dark); font-size: 11px; font-weight: 800; text-decoration: underline 2px; text-underline-offset: 3px; }
-.password-wrap { position: relative; }.password-wrap input { padding-right: 62px; }.eye-toggle { position: absolute; right: 8px; top: 8px; height: 31px; padding: 0 9px; border: 2px solid var(--ink); background: #fff0b5; color: var(--ink); font-size: 10px; font-weight: 900; cursor: pointer; }
-.field-err { margin: 6px 0 0; color: #a92820; font-size: 11px; font-weight: 800; }
-.strength-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; color: #726652; font-size: 10px; font-weight: 800; }.strength-bars { display: flex; gap: 4px; }.bar { width: 28px; height: 4px; background: #d7c9aa; }.bar-red { background:#c94336}.bar-orange { background:#e98232}.bar-yellow { background:#e6b72c}.bar-green { background:#4d9a54}
-.submit-button { width: 100%; min-height: 50px; margin-top: 5px; padding: 0 17px; display: flex; justify-content: space-between; align-items: center; border: 3px solid var(--ink); color: #fff9dc; background: var(--orange); box-shadow: 6px 6px 0 var(--ink); font: 950 14px/1 inherit; letter-spacing: .08em; cursor: pointer; transition: transform .15s, box-shadow .15s, background .15s; }.submit-button i { font-style: normal; font-size: 23px; }.submit-button:hover:not(:disabled) { background: #ff7b36; transform: translate(-2px,-2px); box-shadow: 8px 8px 0 var(--ink); }.submit-button:active:not(:disabled) { transform: translate(3px,3px); box-shadow: 2px 2px 0 var(--ink); }.submit-button:disabled { cursor: wait; opacity: .75; }.submit-button.loading i { animation: loading-run .7s ease-in-out infinite alternate; } @keyframes loading-run { to { transform: translateX(8px); } }
-.card-footer { margin: 24px 0 0; text-align: center; color: #776b57; font-size: 12px; font-weight: 650; }.card-footer button { border: 0; padding: 0; background: transparent; color: var(--orange-dark); font-weight: 900; text-decoration: underline 2px; text-underline-offset: 3px; cursor: pointer; }
-.error-banner { display: flex; gap: 9px; align-items: center; margin: 15px 0 -8px; padding: 10px 12px; color: #8f251d; border: 2px solid #a82e24; background: #ffd8c2; font-size: 11px; font-weight: 800; }.error-banner strong { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; color: white; background: #a82e24; }
-.err-enter-active,.err-leave-active,.field-slide-enter-active,.field-slide-leave-active { transition: all .2s ease; }.err-enter-from,.err-leave-to,.field-slide-enter-from,.field-slide-leave-to { opacity:0; transform:translateY(-5px); }
+.panel-heading { text-align: center; }
+.panel-heading p { margin: 0 0 5px; color: #9b7c4d; font: 800 9px/1.2 ui-monospace, monospace; letter-spacing: .2em; }
+.panel-heading h2 { margin: 0; font-size: clamp(27px, 2vw, 37px); font-weight: 950; letter-spacing: -.035em; }
+.panel-heading > span { display: block; width: 145px; height: 9px; margin: 14px auto 30px; background: var(--red); clip-path: polygon(8% 36%, 100% 0, 91% 62%, 0 100%); transform: rotate(-1deg); }
+.field { margin-bottom: 20px; }
+.field label { display: block; margin: 0 0 8px 2px; font-size: 15px; font-weight: 850; }
+.field label small { color: #7b7468; font-weight: 600; }
+.input-shell { position: relative; display: flex; align-items: center; height: 56px; border: 1.5px solid #536173; border-radius: 7px; background: rgba(255,255,255,.34); transition: border-color .16s, box-shadow .16s; }
+.input-shell:focus-within { border: 3px solid var(--blue); box-shadow: 4px 5px 0 var(--navy); }
+.input-shell.invalid { border-color: #be382c; }
+.input-shell > svg { flex: 0 0 auto; width: 24px; height: 24px; margin-left: 17px; fill: none; stroke: #374454; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.input-shell input { min-width: 0; width: 100%; height: 100%; padding: 0 16px; border: 0; outline: 0; color: var(--navy); background: transparent; font: 650 15px/1 inherit; }
+.input-shell input::placeholder { color: #85858a; }
+.password-shell input { padding-right: 50px; }
+.eye-toggle { position: absolute; right: 12px; display: grid; place-items: center; width: 35px; height: 35px; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; }
+.eye-toggle:hover { background: rgba(7,88,201,.08); }
+.eye-toggle svg { width: 23px; fill: none; stroke: #46505e; stroke-width: 1.7; }
+.focus-bolt { display: none; position: absolute; right: -11px; top: -27px; color: var(--blue); font-size: 30px; font-weight: 950; transform: rotate(14deg); }
+.password-shell:focus-within .focus-bolt { display: block; }
+.field-error { margin: 7px 2px 0; color: #b83329; font-size: 12px; font-weight: 700; }
+.strength-row { display: flex; align-items: center; gap: 10px; margin-top: 9px; color: #6e6b63; font-size: 11px; }
+.strength-bars { display: flex; gap: 4px; }
+.strength-bars i { width: 29px; height: 4px; background: #d8cfba; }
+.strength-bars i.active { background: var(--gold); }
+.form-options { display: flex; align-items: center; justify-content: space-between; margin: -1px 0 27px; color: #535d69; font-size: 14px; }
+.form-options a { color: var(--blue); font-weight: 800; text-decoration: none; }
+.remember-option { display: inline-flex !important; align-items: center; gap: 8px; margin: 0 !important; font-weight: 600 !important; cursor: default; }
+.remember-option input { position: absolute; opacity: 0; }
+.remember-option span { position: relative; width: 20px; height: 20px; border: 1.5px solid #6c7580; border-radius: 2px; }
+.remember-option span::after { content: ""; position: absolute; left: 6px; top: 2px; width: 6px; height: 11px; border: solid var(--blue); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.submit-button { width: 100%; min-height: 63px; border: 3px solid var(--navy); border-radius: 4px; color: white; background: linear-gradient(180deg, #2876ed, #1262d4); box-shadow: 6px 7px 0 var(--navy); font: 900 20px/1 inherit; letter-spacing: .04em; cursor: pointer; transition: transform .15s, box-shadow .15s, filter .15s; clip-path: polygon(2% 0, 98% 0, 100% 13%, 100% 87%, 98% 100%, 2% 100%, 0 87%, 0 13%); }
+.submit-button:hover:not(:disabled) { filter: brightness(1.08); transform: translateY(-2px); box-shadow: 6px 9px 0 var(--navy); }
+.submit-button:active:not(:disabled) { transform: translate(3px,4px); box-shadow: 3px 3px 0 var(--navy); }
+.submit-button:disabled { cursor: wait; opacity: .72; }
+.security-note { display: flex; align-items: center; justify-content: center; gap: 11px; margin-top: 31px; color: #586371; font-size: 13px; font-weight: 700; }
+.security-note svg { width: 25px; fill: none; stroke: #4c5b6d; stroke-width: 1.8; stroke-linejoin: round; }
+.mode-switch { margin: 19px 0 0; text-align: center; color: #747166; font-size: 12px; }
+.mode-switch button { padding: 0; border: 0; color: var(--blue); background: transparent; font: 800 12px/1 inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.error-banner { display: flex; align-items: center; gap: 8px; margin: -15px 0 18px; padding: 9px 12px; border: 1px solid #c95245; border-radius: 5px; color: #9d2b21; background: #ffe1d4; font-size: 12px; font-weight: 750; }
+.error-banner span { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; color: white; background: #b83b2e; }
+.notice-enter-active, .notice-leave-active, .field-slide-enter-active, .field-slide-leave-active { transition: all .18s ease; }
+.notice-enter-from, .notice-leave-to, .field-slide-enter-from, .field-slide-leave-to { opacity: 0; transform: translateY(-7px); }
+button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid #ffd83d; outline-offset: 3px; }
 
 @media (max-width: 1050px) {
-  .training-login { grid-template-columns: 1fr 430px; }.story-copy h1 { font-size: 55px; }.floating-island { width: 560px; transform: translateX(-50px); }.training-stats { display: none; }
+  .scene img { object-position: 37% 50%; }
+  .scene-shade { background: rgba(3,42,104,.17); }
+  .hero-copy { left: 6vw; top: 18%; }
+  .hero-copy h1 { font-size: clamp(37px, 5.4vw, 58px); }
+  .account-panel-shell { right: 4vw; min-width: 430px; width: 46vw; }
+  .panel-content { padding-left: 48px; padding-right: 48px; }
 }
-@media (max-width: 820px) {
-  .training-login { display: block; min-height: 100svh; overflow: auto; }.island-story { position: absolute; inset: 0; min-height: 100%; padding: 30px; }.story-copy { display: none; }.floating-island { width: 520px; opacity: .42; position: absolute; left: -190px; bottom: -25px; }.login-zone { min-height: 100svh; padding: 24px; justify-content: center; background: rgba(61,145,184,.12); }.paper-card { max-height: none; }
+
+@media (max-width: 760px) {
+  .login-page { min-height: 100svh; overflow-y: auto; padding: 126px 18px 36px; }
+  .scene, .scene-shade { position: fixed; }
+  .scene img { object-position: 27% center; }
+  .scene-shade { background: rgba(3,47,119,.34); }
+  .topbar { position: fixed; top: 20px; left: 20px; right: 20px; }
+  .brand { font-size: 19px; }
+  .brand-mark { width: 40px; height: 40px; font-size: 16px; }
+  .portal-link { font-size: 13px; }
+  .portal-link span { font-size: 26px; }
+  .hero-copy { position: relative; left: auto; top: auto; margin: 0 auto 88px; width: min(100%, 520px); text-align: center; }
+  .hero-copy h1 { font-size: clamp(34px, 10vw, 52px); white-space: normal; }
+  .hero-stroke { width: 120px; margin-left: auto; margin-right: auto; }
+  .spark { left: 2%; top: -40px; transform: scale(.75); }
+  .account-panel-shell { position: relative; top: auto; right: auto; width: min(100%, 520px); min-width: 0; min-height: 0; max-height: none; margin: 0 auto; }
+  .panel-content { height: auto; overflow: visible; padding: 94px 42px 30px clamp(24px, 7vw, 48px); }
+  .panel-progress { bottom: 30px; }
 }
-@media (max-width: 500px) {
-  .login-zone { padding: 20px 15px; }.paper-card { padding: 38px 25px 28px; box-shadow: 8px 9px 0 rgba(37,33,28,.9); }.card-stamp { right: 21px; top: 34px; transform: scale(.82) rotate(10deg); }.card-header { padding-right: 65px; }.card-header h2 { font-size: 27px; }
+
+@media (max-width: 420px) {
+  .login-page { padding-left: 10px; padding-right: 10px; }
+  .topbar { left: 15px; right: 15px; }
+  .portal-link { gap: 5px; }
+  .account-panel { border-width: 3px; }
+  .scroll-seal { width: 122px; height: 122px; top: -56px; }
+  .scroll-paper { left: 37px; top: 14px; width: 48px; height: 91px; }
+  .seal-knot { left: 36px; top: 52px; width: 48px; height: 48px; }
+  .panel-content { padding: 78px 42px 28px 24px; }
+  .panel-heading h2 { font-size: 26px; }
+  .panel-heading > span { margin-bottom: 25px; }
+  .input-shell { height: 53px; }
+  .submit-button { min-height: 58px; font-size: 18px; }
+  .security-note { align-items: flex-start; font-size: 12px; text-align: center; }
 }
-@media (prefers-reduced-motion: reduce) { .cloud,.floating-island,.submit-button.loading i { animation: none; } *,*::before,*::after { scroll-behavior: auto !important; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+}
 </style>

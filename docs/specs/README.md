@@ -13,7 +13,7 @@
 
 | Spec | 主题 | 状态 | 备注 |
 |---|---|---|---|
-| [spec-login-soften-white.md](spec-login-soften-white.md) | 登录页柔化白色（深色主题去刺眼）：标题去纯白渐变 + `--txt` 降亮 + 轨道核/星空降亮 | 已完成 | Claude review 通过：4 项精确匹配、无范围外改动、守住强调色/布局；build 由 Codex 确认 |
+| [spec-login-soften-white.md](spec-login-soften-white.md) | 登录页「今天，也向前一步」重设计 | 已完成 | 第 2 轮 Codex review 通过：卷轴印章裁切修复，build 与 diff check 通过 |
 | [spec-remove-wechat.md](spec-remove-wechat.md) | 微信功能整体移除 + 删除废弃客户端（公众号/小程序/H5 入口全退役）+ 僵尸用户软禁用 | 已完成 | Claude review 通过：§0–§6 全吻合；唯一偏离（SecurityConfig 保留 permitAll 求 404）系修正本 spec §2↔§4 矛盾，采纳为更优解；build/部署/生产验证由 Codex 确认 |
 | [spec-security-hardening.md](spec-security-hardening.md) | 安全加固（风险评估转化）：H2 端口收环回 / M2 prod 关 swagger / L3 alg 精确判别 / H1 prod 关 HS256 信任 / L2 DB 默认本地 / M1 TTL 收窄 | 已完成 | Claude review 通过：6 项精确落地、零偏离；jti 撤销与 L1 单列/不落地；build/部署/生产验证由 Codex 确认 |
 | [spec-rs256-jti-revocation.md](spec-rs256-jti-revocation.md) | RS256 主链路 token 撤销（jti 黑名单）— 占位 | 已被取代 | 移交 `auth-core/docs/specs/spec-resource-starter-hardening.md`（M2）：核实 token 含 jti+sid、auth-server 撤销信号已就绪，改在共享 starter 一处实现 |

@@ -7,6 +7,15 @@
 
 ## [Unreleased]
 
+## [5.3.4] - 2026-07-14
+
+### Changed
+- Redesign the login and registration page around the “今天，也向前一步” island-sunset direction while preserving the existing authentication, validation, password-reset, invite-code, and routing behavior.
+- Serve versioned AVIF/WebP login scenery from Qiniu CDN with preload, immutable caching, and a network-independent solid-color fallback.
+
+### Fixed
+- Keep the scroll seal outside the clipped paper-card layer so it renders fully on desktop and mobile without horizontal overflow.
+
 ## [5.3.3] - 2026-07-13
 
 ### Changed

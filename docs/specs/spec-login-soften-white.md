@@ -1,54 +1,57 @@
-# Spec：登录页柔化白色（深色主题去刺眼）
+# Spec：登录页「今天，也向前一步」
 
-> 交付方 Claude → 执行方 Codex。状态：**已完成**。适用仓库：`toDo`。
-> 范围：仅 `todo-vue/src/views/LoginView.vue`（`<style scoped>` + 星空 `colors` 数组）。纯前端样式，无后端/接口改动。
+> 状态：**已完成，纳入 v5.3.4 发布**。更新日期：2026-07-14。适用仓库：`toDo`。
+> 本文件是登录页的唯一视觉与实现 spec；此前的深空主题、柔化白色和海岛手绘 CSS 说明均已废止。
 
-## 背景
+## 目标
 
-登录页是深空深色主题（背景 `#131c38→#02030a`），用户反馈「颜色过白」= 深色背景上白色元素对比过强、发亮刺眼。本次**整体柔化白色成分**，不改主题、不改布局、不动青色强调色（`--ac:#67e8f9`）。
+按视觉样板「今天，也向前一步」重做 `todo-vue/src/views/LoginView.vue`。页面必须还原样板的海岛日落、左侧主标语、右侧卷轴纸张卡片与真实表单，不能把样板中包含假输入框的整页图片直接铺成背景。
 
-## 改动清单（before → after）
+## 视觉基准
 
-1. **标题渐变**（`.heading`，约 551 行）
-   - `background: linear-gradient(to bottom, #ffffff, #e0f2fe 55%, rgba(125, 211, 252, 0.75));`
-   - → `background: linear-gradient(to bottom, #cdd9ef, #a9c3e8 55%, rgba(125, 211, 252, 0.7));`
-   - 目的：去掉纯白 `#ffffff` 起步，降到柔和冷白。
+- 构图：全屏 16:9 海岛日落，品牌位于左上、门户链接位于右上；主标语位于左侧天空；账号卡位于右侧。
+- 色板：钴蓝 `#0758c9`、海军蓝 `#082b61`、暖纸白 `#fff8e6`、金黄 `#f6b52e`、朱红 `#d84b35`。
+- 标语：`今天，也向前一步。`，下方用金黄笔触强调。
+- 纸卡：暖色宣纸、深蓝描边、切角轮廓、顶部卷轴印章、右侧金色进度轨；输入框、按钮和所有文字均为真实 HTML。
+- 登录文案：`登录你的修行计划`、`开始今天的修行`、`安全登录 · 账号由 5VVVL 统一守护`。
+- 移动端：背景保持全屏裁切，标语居中置于卡片上方，卡片进入正常文档流，允许纵向滚动。
 
-2. **正文主色**（`.ln-root` 变量，约 399 行）
-   - `--txt: #eef2ff;` → `--txt: #d6deef;`
-   - 影响 logo-text、输入框文字、输入框标签 focused 等，整体降一档亮度。
+## 背景资产
 
-3. **轨道核心 + 光晕**（`.orbit-core`，约 520-521 行）
-   - `background: #e0f2fe;` → `background: #cdd9ef;`
-   - `box-shadow: 0 0 14px 4px rgba(140, 190, 255, 0.5);` → `box-shadow: 0 0 9px 3px rgba(140, 190, 255, 0.36);`
+背景由 Codex ImageGen 根据样板生成纯场景底图，不含 Logo、标语、纸卡、表单、图标或其他 UI。
 
-4. **星空亮度**（`<script>` 的 `colors` 数组，约 248 行）
-   - `const colors = ['226, 236, 255', '226, 236, 255', '178, 204, 255', '255, 226, 186']`
-   - → 把两处近白 `'226, 236, 255'` 降为 `'198, 212, 240'`，其余保留：
-     `['198, 212, 240', '198, 212, 240', '178, 204, 255', '255, 226, 186']`
-   - 目的：降低星点白亮度，背景更沉。
+| 格式 | 仓库路径 | 七牛 CDN | 大小 |
+|---|---|---|---:|
+| AVIF | `todo-vue/public/assets/login-training-bg.avif` | `https://img.5vvvl.top/todo/static/login/login-training-bg-v1.avif` | 82,126 B |
+| WebP | `todo-vue/public/assets/login-training-bg.webp` | `https://img.5vvvl.top/todo/static/login/login-training-bg-v1.webp` | 137,232 B |
 
-## 不改动（保留）
+- 尺寸：1672×941。
+- `<picture>` 优先 AVIF、回退 WebP；`img` 使用 `fetchpriority="high"`。
+- `todo-vue/index.html` preload AVIF，避免首屏背景延迟发现。
+- CDN 对两个版本均返回正确 MIME、HTTP 200 与 `Cache-Control: public, max-age=31536000`。
+- 图片加载失败时移除 `<picture>`，使用 `.login-page` 的纯色 `#0758c9` 回退；纯色回退不依赖远程资源。
+- CDN 对象使用 `v1` 版本化路径；替换像素内容时必须提升版本号，不能覆盖长期缓存对象。
 
-- 主题深色背景、星云、卡片玻璃质感、布局、动画。
-- 青色强调色 `--ac`/`--ac-deep`、微信绿、错误红、密码强度配色。
-- `--muted`/`--faint`（已是半透明，不刺眼，保留层次）。
+## 认证逻辑不变量
 
-## 验收
+- 继续通过 `useAuthStore()` 调用 `authStore.login()` / `authStore.register()`，不绕过 `authApi`，不更改 auth-server `appCode: "todo"` 协议。
+- 保留登录、注册、邮箱、可选邀请码、密码显示切换、字段校验、错误反馈和密码强度提示。
+- 保留 `/forgot-password` 导航、成功后 `router.push('/')`、TokenStore 持久化与刷新逻辑。
+- 样板的“记住我”按现有 TokenStore 始终持久化行为显示为已勾选且不可切换，避免制造未实现的会话模式。
+- 所有表单控件为原生 HTML 控件，支持键盘 focus、autocomplete、错误 `role="alert"` 与清晰 label。
+
+## 性能与无障碍
+
+- 背景 `<picture>`、遮罩层与装饰均不进入可访问名称。
+- 交互控件提供 `:focus-visible`，密码按钮提供动态 `aria-label` / `aria-pressed`。
+- 遵循 `prefers-reduced-motion`。
+- 首屏只请求一个浏览器支持的背景格式；AVIF preload 与 `<source>` URL 必须完全一致。
+
+## 验收清单
 
 - `npm run build` 通过。
-- 登录页标题「欢迎回来」不再是高亮纯白，整体白色成分柔和、不刺眼；深色主题与青色强调观感不变。
-- 桌面 + 移动（480px 以下）均正常。
-
-## 第 1 轮 review（Claude，2026-06-20）— 通过
-
-按 `LoginView.vue` 工作树 diff 逐项核验，**4 项全部精确匹配，无偏差、无范围外改动**：
-
-- 星空 `colors`：两处 `226,236,255` → `198,212,240`，其余 `178,204,255`/`255,226,186` 保留。
-- `--txt`：`#eef2ff` → `#d6deef`。
-- `.orbit-core`：`#e0f2fe` → `#cdd9ef`，`box-shadow 0 0 14px 4px rgba(140,190,255,0.5)` → `0 0 9px 3px rgba(140,190,255,0.36)`。
-- `.heading` 渐变：`#ffffff,#e0f2fe 55%,rgba(...,0.75)` → `#cdd9ef,#a9c3e8 55%,rgba(...,0.7)`。
-- 守住不改动项：`--ac*` 强调色、`--muted/--faint`、背景/卡片/布局均未动；工作树仅此一个文件变更。
-- 构建：`npm run build` 由 Codex 确认（Claude 未亲自执行；纯色值/字符串改动，无编译风险）。
-
-review 通过，状态置「已完成」。后续构建/部署由 Codex 在用户发出部署指令后走 toDo 部署流程（`deploy.ps1` / `deploy.sh`）。
+- 桌面视口以 1440×900 检查：品牌、标语、纸卡均在首屏；卡片不遮挡左侧主视觉；真实表单可操作。
+- 移动视口以 390×844 检查：无横向溢出，标语和卡片顺序正确，表单可纵向滚动，按钮触控尺寸合格。
+- 登录/注册模式切换后字段、校验和提交逻辑仍可用。
+- CDN AVIF/WebP 可访问；模拟图片错误时显示纯钴蓝回退。
+- v5.3.4 按标准发布流程部署，生产验收仅检查 `/login` 页面，不额外请求 `/api/health`。

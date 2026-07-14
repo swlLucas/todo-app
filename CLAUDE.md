@@ -885,9 +885,12 @@ git tag -a v4.2.0 -m "..."    # 创建带注释的 tag
 - App rollout no longer runs `docker build` and no longer runs `docker compose down`; it recreates only `backend` and `frontend` with `docker compose up -d --no-deps --force-recreate backend frontend`. Shared middleware containers remain running.
 - First-time PostgreSQL init files are now packaged under `/usr/todo/db/init/schema.sql` and `/usr/todo/create-auth-db.sh` because the server no longer needs the full source tree.
 
-## Login visual direction (2026-07-13)
+## Login visual direction and assets (2026-07-14)
 
-- `todo-vue/src/views/LoginView.vue` uses the portal-aligned "Island Training Log" visual: a bright sky and floating training island paired with a warm manga-paper account card.
-- Keep the artwork original and code-native (CSS/SVG-like shapes); do not add official anime logos, character artwork, screenshots, or Dragon Ball imagery.
-- The login and registration presentation may evolve, but must continue to use the existing Pinia auth actions and independent auth-server protocol (`appCode: "todo"`). Preserve registration, forgot-password navigation, token storage, and post-login routing behavior.
-- Respect `prefers-reduced-motion`, maintain keyboard-accessible form controls, and keep the small-screen layout usable without relying on the decorative island scene.
+- The sole login-page spec is `docs/specs/spec-login-soften-white.md`; despite the historical filename, it now defines the current “今天，也向前一步” page and supersedes the deep-space and CSS-island directions.
+- `todo-vue/src/views/LoginView.vue` uses a real HTML login/registration form over a clean scenic image plate. Never use a generated screenshot containing fake inputs, labels, buttons, or other UI as the page background.
+- Login background source variants live at `todo-vue/public/assets/login-training-bg.avif` and `.webp`; production rendering uses the versioned Qiniu CDN URLs under `https://img.5vvvl.top/todo/static/login/`. AVIF is preloaded and preferred, WebP is the fallback, and `#0758c9` is the network-independent solid-color fallback.
+- CDN login assets use immutable one-year caching. Any pixel replacement must use a new versioned object name and update both `index.html` preload and `LoginView.vue` `<picture>` URLs together.
+- The presentation must continue to use the existing Pinia auth actions and independent auth-server protocol (`appCode: "todo"`). Preserve registration, forgot-password navigation, token storage, refresh behavior, validation, and post-login routing.
+- Respect `prefers-reduced-motion`, maintain keyboard-accessible native form controls, and keep the 390px mobile layout usable with vertical scrolling and no horizontal overflow.
+- Keep `.account-panel-shell` as the positioning container. The `.scroll-seal` and clipped `.account-panel` paper card must remain sibling elements so the seal can extend above the card without being clipped on desktop or mobile.
