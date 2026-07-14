@@ -7,6 +7,12 @@
 
 ## [Unreleased]
 
+## [5.3.5] - 2026-07-14
+
+### Fixed
+- Keep the desktop registration form scrollable inside the clipped paper card so its submit and return-to-login controls remain reachable.
+
+
 ## [5.3.4] - 2026-07-14
 
 ### Changed

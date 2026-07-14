@@ -897,3 +897,4 @@ git tag -a v4.2.0 -m "..."    # 创建带注释的 tag
 - The presentation must continue to use the existing Pinia auth actions and independent auth-server protocol (`appCode: "todo"`). Preserve registration, forgot-password navigation, token storage, refresh behavior, validation, and post-login routing.
 - Respect `prefers-reduced-motion`, maintain keyboard-accessible native form controls, and keep the 390px mobile layout usable with vertical scrolling and no horizontal overflow.
 - Keep `.account-panel-shell` as the positioning container. The `.scroll-seal` and clipped `.account-panel` paper card must remain sibling elements so the seal can extend above the card without being clipped on desktop or mobile.
+- On desktop, keep the paper card height bounded and let `.panel-content` scroll internally so registration fields and the return-to-login control remain reachable inside the clipped card. At `max-width: 760px`, restore automatic card height and normal document scrolling.

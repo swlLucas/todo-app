@@ -309,6 +309,7 @@ function submit() {
   right: clamp(4.5%, 7.8vw, 150px);
   width: min(36.5vw, 590px);
   min-width: 490px;
+  height: 76vh;
   min-height: 630px;
   max-height: 76vh;
 }
@@ -316,8 +317,9 @@ function submit() {
   position: relative;
   box-sizing: border-box;
   width: 100%;
-  min-height: inherit;
-  max-height: inherit;
+  height: 100%;
+  min-height: 0;
+  max-height: none;
   background: var(--paper);
   border: 4px solid var(--navy);
   border-radius: 15px 15px 22px 15px;
@@ -402,7 +404,8 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
   .hero-copy h1 { font-size: clamp(34px, 10vw, 52px); white-space: normal; }
   .hero-stroke { width: 120px; margin-left: auto; margin-right: auto; }
   .spark { left: 2%; top: -40px; transform: scale(.75); }
-  .account-panel-shell { position: relative; top: auto; right: auto; width: min(100%, 520px); min-width: 0; min-height: 0; max-height: none; margin: 0 auto; }
+  .account-panel-shell { position: relative; top: auto; right: auto; width: min(100%, 520px); min-width: 0; height: auto; min-height: 0; max-height: none; margin: 0 auto; }
+  .account-panel { height: auto; }
   .panel-content { height: auto; overflow: visible; padding: 94px 42px 30px clamp(24px, 7vw, 48px); }
   .panel-progress { bottom: 30px; }
 }
