@@ -1,6 +1,7 @@
 <template>
-  <div class="card task-compose mb-3">
+  <div class="card task-compose mb-3" :aria-busy="submitting">
     <div class="card-body">
+      <fieldset class="border-0 m-0 p-0 w-100" :disabled="submitting">
       <div class="compose-input-group mb-3">
         <input
           ref="inputRef"
@@ -119,39 +120,28 @@
           <button v-else type="button" class="btn-close image-remove" @click="removeImage(img.tempId)"></button>
         </div>
       </div>
+      </fieldset>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, watch, ref } from 'vue'
+import { computed, nextTick, onMounted, watch, ref } from 'vue'
 import { fileApi } from '@/api/file'
 import { useToast } from './useToast'
 import TagSelector from './TagSelector.vue'
 import { SPORT_TYPE_OPTIONS } from '@/constants/sports'
-import type { DraftImage, SportType } from '@/types'
+import { appToday } from '@/utils/date'
+import type { CreateTaskRequest, DraftImage, SportType } from '@/types'
 
-const emit = defineEmits<{
-  submit: [payload: {
-    text: string
-    taskDate: string
-    isSports: boolean
-    sportType?: SportType
-    calories?: number
-    duration?: number
-    priority: 'low' | 'medium' | 'high' | 'urgent'
-    remindAt?: string
-    reminderEnabled?: boolean
-    images: { url: string; filename?: string; size?: number }[]
-    links: { url: string }[]
-    tagIds: number[]
-  }]
+const props = defineProps<{
+  submitHandler: (payload: CreateTaskRequest) => Promise<void>
 }>()
 
 const { show: showToast } = useToast()
 
 const text = ref('')
-const todayStr = new Date().toISOString().slice(0, 10)
+const todayStr = appToday()
 const taskDate = ref(todayStr)
 const isSports = ref(false)
 const sportType = ref<SportType | undefined>(undefined)
@@ -321,6 +311,7 @@ function removeImage(tempId: string) {
 }
 
 async function submit() {
+  if (submitting.value) return
   const txt = text.value.trim()
   if (!txt && draftImages.value.length === 0 && draftLinks.value.length === 0) return
   if (draftImages.value.some(i => i.uploading)) {
@@ -329,7 +320,7 @@ async function submit() {
   }
   submitting.value = true
   try {
-    emit('submit', {
+    const payload: CreateTaskRequest = {
       text: txt || '(无题)',
       taskDate: taskDate.value,
       isSports: isSports.value,
@@ -342,7 +333,8 @@ async function submit() {
       images: draftImages.value.filter(i => i.url).map(i => ({ url: i.url!, filename: i.filename, size: i.size })),
       links: draftLinks.value.map(url => ({ url })),
       tagIds: tagIds.value
-    })
+    }
+    await props.submitHandler(payload)
     text.value = ''
     draftImages.value = []
     draftLinks.value = []
@@ -356,9 +348,12 @@ async function submit() {
     reminderEnabled.value = false
     remindAt.value = ''
     tagIds.value = []
-    inputRef.value?.focus()
+  } catch (err: unknown) {
+    showToast(err instanceof Error ? err.message : '添加失败', 'error')
   } finally {
     submitting.value = false
+    await nextTick()
+    inputRef.value?.focus()
   }
 }
 

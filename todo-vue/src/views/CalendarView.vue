@@ -238,6 +238,7 @@ import { useToast } from '@/components/useToast'
 import Masthead from '@/components/Masthead.vue'
 import TaskItem from '@/components/TaskItem.vue'
 import Lightbox from '@/components/Lightbox.vue'
+import { APP_TIME_ZONE, addDaysToDateKey, appToday } from '@/utils/date'
 import type { Task, UpdateTaskRequest } from '@/types'
 
 const router = useRouter()
@@ -249,20 +250,22 @@ const { show: showToast, showWithAction } = useToast()
 const lightboxUrl = ref<string | null>(null)
 
 // 日历状态
-const today = new Date()
-const year = ref(today.getFullYear())
-const month = ref(today.getMonth()) // 0-based
+const initialToday = appToday()
+const [initialYear, initialMonth] = initialToday.split('-').map(Number)
+const year = ref(initialYear)
+const month = ref(initialMonth - 1) // 0-based
 const jumpYear = ref(year.value)
 const jumpMonth = ref(month.value)
 const selectedDate = ref<string | null>(null)
 const viewMode = ref<'month' | 'week'>('month')
+const todayStr = ref(initialToday)
 
 // 当月任务数据
 const monthTasks = ref<Task[]>([])
 
 const dayHeaders = ['一', '二', '三', '四', '五', '六', '日']
 const jumpYears = computed(() => {
-  const current = new Date().getFullYear()
+  const current = Number(appToday().slice(0, 4))
   const start = Math.min(current - 10, year.value - 2)
   const end = Math.max(current + 5, year.value + 2)
   return Array.from({ length: end - start + 1 }, (_, i) => start + i)
@@ -290,10 +293,12 @@ function nextMonth() {
 }
 
 function goToToday() {
-  const now = new Date()
-  year.value = now.getFullYear()
-  month.value = now.getMonth()
-  selectedDate.value = todayStr.value
+  const current = appToday()
+  const [currentYear, currentMonth] = current.split('-').map(Number)
+  todayStr.value = current
+  year.value = currentYear
+  month.value = currentMonth - 1
+  selectedDate.value = current
 }
 
 function jumpToMonth() {
@@ -310,11 +315,6 @@ function dateStr(y: number, m: number, d: number): string {
 function isToday(ds: string): boolean {
   return ds === todayStr.value
 }
-
-const todayStr = computed(() => {
-  const t = new Date()
-  return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`
-})
 
 // 计算日历网格（一维数组，每 7 个为一周）
 const calendarDays = computed(() => {
@@ -399,6 +399,7 @@ onMounted(() => {
 
 // 加载当月任务
 async function loadMonth() {
+  todayStr.value = appToday()
   const start = dateStr(year.value, month.value, 1)
   const lastDay = new Date(year.value, month.value + 1, 0).getDate()
   const end = dateStr(year.value, month.value, lastDay)
@@ -421,20 +422,21 @@ onMounted(() => loadMonth())
 // 格式化日期
 function formatDate(d: string) {
   if (!d) return ''
-  const date = new Date(d + 'T00:00:00')
-  const t = new Date(); t.setHours(0, 0, 0, 0)
-  const yesterday = new Date(t); yesterday.setDate(t.getDate() - 1)
-  const tomorrow = new Date(t); tomorrow.setDate(t.getDate() + 1)
-  if (date.getTime() === t.getTime()) return '今天'
-  if (date.getTime() === yesterday.getTime()) return '昨天'
-  if (date.getTime() === tomorrow.getTime()) return '明天'
-  return date.toLocaleDateString('zh-CN', { month: 'long', day: 'numeric', weekday: 'long' })
+  const today = appToday()
+  if (d === today) return '今天'
+  if (d === addDaysToDateKey(today, -1)) return '昨天'
+  if (d === addDaysToDateKey(today, 1)) return '明天'
+  return new Date(`${d}T00:00:00+08:00`).toLocaleDateString('zh-CN', {
+    timeZone: APP_TIME_ZONE,
+    month: 'long',
+    day: 'numeric',
+    weekday: 'long'
+  })
 }
 
 // 跳转到首页
 function jumpToHome(date: string) {
-  taskStore.setSelectedDate(date)
-  router.push('/')
+  router.push({ path: '/', query: { date } })
 }
 
 // 任务操作
@@ -464,16 +466,13 @@ function onUpdate(id: number, payload: {
 }
 
 function onCopy(id: number) {
-  const copyTargetDate = new Date()
-  copyTargetDate.setDate(copyTargetDate.getDate() + 1)
-  const dateStr = copyTargetDate.toISOString().slice(0, 10)
-  taskStore.copyTask(id, dateStr).then(() => { showToast(`已复制到 ${dateStr}`); loadMonth() })
+  const targetDate = addDaysToDateKey(appToday(), 1)
+  taskStore.copyTask(id, targetDate).then(() => { showToast(`已复制到 ${targetDate}`); loadMonth() })
     .catch((e) => showToast(e instanceof Error ? e.message : '复制失败', 'error'))
 }
 
 function onTagClick(tagId: number) {
-  taskStore.setFilterTagId(tagId)
-  router.push('/')
+  router.push({ path: '/', query: { tagId: String(tagId) } })
 }
 
 function logout() {

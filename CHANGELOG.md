@@ -7,6 +7,15 @@
 
 ## [Unreleased]
 
+## [5.3.6] - 2026-08-23
+
+### Fixed
+
+- Preserve the task composer draft and block duplicate submissions until task creation succeeds.
+- Make the clear-completed action explicitly describe its all-date scope and report the actual deleted count.
+- Replace destructive subtask pseudo-editing with inline updates that retain text when a request fails.
+- Use Asia/Shanghai date keys consistently and preserve calendar date/tag navigation through URL queries.
+
 ## [5.3.5] - 2026-07-14
 
 ### Fixed

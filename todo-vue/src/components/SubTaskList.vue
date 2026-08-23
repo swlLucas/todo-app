@@ -6,13 +6,23 @@
         <input type="checkbox" class="form-check-input"
                style="width:15px;height:15px;cursor:pointer;margin:0;flex-shrink:0;"
                :checked="st.done"
-               :disabled="readonly"
+               :disabled="readonly || editingId === st.id"
                @change="onToggle(st.id)" />
-        <span class="flex-fill subtask-text" :class="{ 'subtask-done': st.done }"
+        <input v-if="editingId === st.id"
+               v-model="editingText"
+               type="text"
+               class="flex-fill subtask-input subtask-edit-input"
+               :data-subtask-edit="st.id"
+               :disabled="savingEditId === st.id"
+               @keydown.enter.prevent="saveEdit(st)"
+               @keydown.esc.prevent="cancelEdit"
+               @blur="saveEdit(st)" />
+        <span v-else class="flex-fill subtask-text" :class="{ 'subtask-done': st.done }"
+              title="双击编辑"
               @dblclick="!readonly && startEdit(st)">
           {{ st.text }}
         </span>
-        <button v-if="!readonly"
+        <button v-if="!readonly && editingId !== st.id"
                 class="btn btn-sm border-0 p-0 subtask-del"
                 title="删除子任务"
                 @click="onDelete(st.id)">
@@ -26,15 +36,16 @@
       <input v-model="newText"
              type="text"
              class="subtask-input"
+             :disabled="adding"
              placeholder="添加子任务..."
-             @keydown.enter="onAdd"
+             @keydown.enter.prevent="onAdd"
              @blur="onAdd" />
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { nextTick, ref, watch } from 'vue'
 import { subTaskApi } from '@/api/subTask'
 import type { SubTask } from '@/types'
 import { useToast } from '@/components/useToast'
@@ -51,6 +62,10 @@ const emit = defineEmits<{
 const { show: showToast } = useToast()
 const subTasks = ref<SubTask[]>([])
 const newText = ref('')
+const adding = ref(false)
+const editingId = ref<number | null>(null)
+const editingText = ref('')
+const savingEditId = ref<number | null>(null)
 
 async function load() {
   try {
@@ -61,15 +76,19 @@ async function load() {
 }
 
 async function onAdd() {
+  if (adding.value) return
   const text = newText.value.trim()
   if (!text) return
-  newText.value = ''
+  adding.value = true
   try {
-    await subTaskApi.create(props.taskId, text)
-    await load()
+    const created = await subTaskApi.create(props.taskId, text)
+    subTasks.value.push(created)
+    newText.value = ''
     emit('change')
   } catch (e: unknown) {
     showToast(e instanceof Error ? e.message : '添加失败', 'error')
+  } finally {
+    adding.value = false
   }
 }
 
@@ -93,16 +112,56 @@ async function onDelete(id: number) {
   }
 }
 
-function startEdit(st: SubTask) {
-  // 简单实现：在输入框预填文字，删除旧条目
-  newText.value = st.text
-  subTaskApi.delete(st.id).then(() => {
-    load()
-    emit('change')
-  })
+async function startEdit(st: SubTask) {
+  if (savingEditId.value != null) return
+  editingId.value = st.id
+  editingText.value = st.text
+  await nextTick()
+  const input = document.querySelector<HTMLInputElement>(`[data-subtask-edit="${st.id}"]`)
+  input?.focus()
+  input?.select()
 }
 
-watch(() => props.taskId, () => { load() }, { immediate: true })
+function cancelEdit() {
+  editingId.value = null
+  editingText.value = ''
+}
+
+async function saveEdit(st: SubTask) {
+  if (editingId.value !== st.id || savingEditId.value === st.id) return
+  const text = editingText.value.trim()
+  if (!text) {
+    showToast('子任务内容不能为空', 'error')
+    await nextTick()
+    document.querySelector<HTMLInputElement>(`[data-subtask-edit="${st.id}"]`)?.focus()
+    return
+  }
+  if (text === st.text) {
+    cancelEdit()
+    return
+  }
+
+  savingEditId.value = st.id
+  try {
+    const updated = await subTaskApi.update(st.id, text)
+    const index = subTasks.value.findIndex(item => item.id === st.id)
+    if (index >= 0) subTasks.value[index] = updated
+    cancelEdit()
+    emit('change')
+  } catch (e: unknown) {
+    showToast(e instanceof Error ? e.message : '更新失败', 'error')
+    savingEditId.value = null
+    await nextTick()
+    document.querySelector<HTMLInputElement>(`[data-subtask-edit="${st.id}"]`)?.focus()
+  } finally {
+    savingEditId.value = null
+  }
+}
+
+watch(() => props.taskId, () => {
+  cancelEdit()
+  load()
+}, { immediate: true })
 </script>
 
 <style scoped>
@@ -154,6 +213,12 @@ watch(() => props.taskId, () => { load() }, { immediate: true })
   color: var(--ink);
   font-family: var(--font-ui);
   padding: 2px 0;
+}
+.subtask-edit-input {
+  border-bottom: 1px solid var(--accent);
+}
+.subtask-input:disabled {
+  opacity: .6;
 }
 .subtask-input::placeholder {
   color: var(--ink-3);

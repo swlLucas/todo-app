@@ -87,6 +87,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { dataApi } from '@/api/data'
+import { appToday } from '@/utils/date'
 import type { JsonExport } from '@/types'
 
 const emit = defineEmits<{ imported: [] }>()
@@ -171,7 +172,7 @@ async function confirmImport() {
 
 // ── 工具函数 ──────────────────────────────────────────
 function today() {
-  return new Date().toISOString().slice(0, 10)
+  return appToday()
 }
 
 function formatDate(iso: string) {

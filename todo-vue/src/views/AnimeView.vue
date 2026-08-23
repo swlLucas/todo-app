@@ -300,6 +300,7 @@ import AnimeFormModal from '@/components/AnimeFormModal.vue'
 import AnimeCard from '@/components/AnimeCard.vue'
 import AnimeBanner from '@/components/AnimeBanner.vue'
 import OssImage from '@/components/OssImage.vue'
+import { appToday } from '@/utils/date'
 import type { Anime, AnimeSaveRequest } from '@/types'
 
 const animeStore = useAnimeStore()
@@ -312,7 +313,7 @@ const selectedWeekday = ref(0)
 const editTarget      = ref<Anime | null>(null)
 const modalRef        = ref<InstanceType<typeof AnimeFormModal>>()
 const addTaskTarget   = ref<Anime | null>(null)
-const addTaskDate     = ref(new Date().toISOString().slice(0, 10))
+const addTaskDate     = ref(appToday())
 const addingTask      = ref(false)
 const searchKeyword   = ref('')
 const searchResults   = ref<Anime[]>([])
@@ -320,7 +321,7 @@ const todayAnime      = ref<Anime | null>(null)
 const showTodayModal  = ref(false)
 
 const todayNum = computed(() => {
-  const d = new Date().getDay()
+  const d = new Date(`${appToday()}T00:00:00Z`).getUTCDay()
   return d === 0 ? 7 : d
 })
 
@@ -333,7 +334,7 @@ function weekdayName(d: number) { return WEEKDAYS[d] ?? '' }
 
 // 今日番剧弹窗（同天只弹一次）
 function checkTodayAnime() {
-  const todayKey = `anime_today_shown_${new Date().toISOString().slice(0, 10)}`
+  const todayKey = `anime_today_shown_${appToday()}`
   if (sessionStorage.getItem(todayKey)) return
   animeApi.today().then(anime => {
     if (anime) {
@@ -423,7 +424,7 @@ function onSaved(data: AnimeSaveRequest, id?: number) {
 
 function onAddAsTask(anime: Anime) {
   addTaskTarget.value = anime
-  addTaskDate.value   = new Date().toISOString().slice(0, 10)
+  addTaskDate.value   = appToday()
   new Modal(document.getElementById('addTaskModal')!).show()
 }
 

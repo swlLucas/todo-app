@@ -115,7 +115,7 @@
               的任务（{{ taskStore.totalCount }} 条）
             </span>
             <button class="btn btn-sm btn-outline-dark"
-                    @click="taskStore.setSelectedDate(new Date().toISOString().slice(0,10))">
+                    @click="goToday">
               <i class="bi bi-house me-1"></i>回到今天
             </button>
           </div>
@@ -218,7 +218,7 @@
             <span>访客模式（只读）——可查看所有任务，但无法新建、编辑或删除。如需操作权限请联系管理员。</span>
           </div>
 
-          <TaskCompose v-if="!authStore.isGuest" ref="composeRef" @submit="onAddTask" />
+          <TaskCompose v-if="!authStore.isGuest" ref="composeRef" :submit-handler="onAddTask" />
 
           <!-- 搜索框 -->
           <div class="input-group input-group-sm mb-2">
@@ -281,7 +281,7 @@
               <button v-if="taskStore.doneCount > 0"
                       class="btn btn-sm btn-outline-danger"
                       @click="onClearCompleted">
-                <i class="bi bi-trash3 me-1"></i>清除已完成 ({{ taskStore.doneCount }})
+                <i class="bi bi-trash3 me-1"></i>清除全部已完成
               </button>
               <button class="btn btn-sm"
                       :class="showTrash ? 'btn-dark' : 'btn-outline-dark'"
@@ -716,6 +716,7 @@ import TagChip from '@/components/TagChip.vue'
 import TagManagerModal from '@/components/TagManagerModal.vue'
 import DataModal from '@/components/DataModal.vue'
 import TemplateManagerModal from '@/components/TemplateManagerModal.vue'
+import { APP_TIME_ZONE, addDaysToDateKey, appToday, nextWeekdayDateKey } from '@/utils/date'
 import type { FilterType, CreateTaskRequest, UpdateTaskRequest, DayStats, SportType, TaskPriority } from '@/types'
 
 const router    = useRouter()
@@ -729,7 +730,7 @@ const lightboxUrl      = ref<string | null>(null)
 const composeRef       = ref<InstanceType<typeof TaskCompose>>()
 const searchInputRef   = ref<HTMLInputElement>()
 const dateSearch       = ref('')
-const todayStr         = new Date().toISOString().slice(0, 10)
+const todayStr         = appToday()
 const copyTaskId       = ref<number | null>(null)
 const copyTargetDate   = ref('')
 const dayStats         = ref<DayStats | null>(null)
@@ -916,7 +917,7 @@ const IDLE_EVENTS = ['mousemove', 'keydown', 'click', 'scroll', 'touchstart']
 
 // -------- 统计 --------
 function loadDayStats(date?: string) {
-  const queryDate = date ?? taskStore.selectedDate ?? new Date().toISOString().slice(0, 10)
+  const queryDate = date ?? taskStore.selectedDate ?? appToday()
   taskApi.dayStats(queryDate).then(d => { dayStats.value = d })
 }
 
@@ -971,14 +972,15 @@ watch(() => route.query, () => {
 // -------- 日期工具 --------
 function formatDate(d: string) {
   if (!d || d === '未设置日期') return '未设置日期'
-  const date      = new Date(d + 'T00:00:00')
-  const today     = new Date(); today.setHours(0,0,0,0)
-  const yesterday = new Date(today); yesterday.setDate(today.getDate() - 1)
-  const tomorrow  = new Date(today); tomorrow.setDate(today.getDate() + 1)
-  if (date.getTime() === today.getTime())     return '今天'
-  if (date.getTime() === yesterday.getTime()) return '昨天'
-  if (date.getTime() === tomorrow.getTime())  return '明天'
-  return date.toLocaleDateString('zh-CN', { month: 'long', day: 'numeric' })
+  const today = appToday()
+  if (d === today) return '今天'
+  if (d === addDaysToDateKey(today, -1)) return '昨天'
+  if (d === addDaysToDateKey(today, 1)) return '明天'
+  return new Date(`${d}T00:00:00+08:00`).toLocaleDateString('zh-CN', {
+    timeZone: APP_TIME_ZONE,
+    month: 'long',
+    day: 'numeric'
+  })
 }
 
 function dayNum(d: string) {
@@ -1007,33 +1009,10 @@ function onDateSearch() {
 }
 
 // -------- 任务操作 --------
-function onAddTask(payload: {
-	  text: string; taskDate: string
-	  isSports: boolean; sportType?: SportType; calories?: number; duration?: number
-	  remindAt?: string; reminderEnabled?: boolean
-    priority: TaskPriority
-	  images: CreateTaskRequest['images']; links: CreateTaskRequest['links']
-  tagIds: number[]
-}) {
-  taskStore.addTask({
-    text:     payload.text,
-    taskDate: payload.taskDate,
-    isSports: payload.isSports,
-    sportType: payload.sportType,
-	    calories: payload.calories,
-	    duration: payload.duration,
-	    priority: payload.priority,
-	    remindAt: payload.remindAt,
-	    reminderEnabled: payload.reminderEnabled,
-	    images:   payload.images,
-    links:    payload.links,
-    tagIds:   payload.tagIds
-  }).then(() => {
-    taskStore.fetchDates()
-    showToast('任务已添加')
-  }).catch((e: unknown) => {
-    showToast(e instanceof Error ? e.message : '添加失败', 'error')
-  })
+async function onAddTask(payload: CreateTaskRequest) {
+  await taskStore.addTask(payload)
+  showToast('任务已添加')
+  loadDayStats()
 }
 
 function onToggle(id: number) {
@@ -1096,13 +1075,15 @@ function onUpdate(id: number, payload: {
   })
 }
 
-function onClearCompleted() {
-  if (!confirm(`确定清除 ${taskStore.doneCount} 条已完成任务？`)) return
-  taskStore.clearCompleted().then(n => {
-    showToast(`已清除 ${n} 条`)
-  }).catch((e: unknown) => {
+async function onClearCompleted() {
+  if (!confirm('确定清除全部日期的所有已完成任务？任务将进入回收站。')) return
+  try {
+    const n = await taskStore.clearCompleted()
+    showToast(n > 0 ? `已清除 ${n} 条` : '没有可清除的已完成任务')
+    loadDayStats()
+  } catch (e: unknown) {
     showToast(e instanceof Error ? e.message : '清除失败', 'error')
-  })
+  }
 }
 
 async function toggleTrash() {
@@ -1170,9 +1151,7 @@ async function onTaskDrop(items: { id: number }[], targetId: number) {
 
 function onCopy(id: number) {
   copyTaskId.value = id
-  const tomorrow = new Date()
-  tomorrow.setDate(tomorrow.getDate() + 1)
-  copyTargetDate.value = tomorrow.toISOString().slice(0, 10)
+  copyTargetDate.value = addDaysToDateKey(appToday(), 1)
   const el = document.getElementById('copyTaskModal')
   if (el) {
     Modal.getOrCreateInstance(el).show()
@@ -1261,24 +1240,13 @@ function onBulkChangeDateInput(e: Event) {
 
 // 日期快捷
 function quickDate(offset: number) {
-  const d = new Date()
-  d.setDate(d.getDate() + offset)
-  return d.toISOString().slice(0, 10)
+  return addDaysToDateKey(appToday(), offset)
 }
 function quickNextMonday() {
-  const d = new Date()
-  const day = d.getDay() // 0=Sun ... 6=Sat
-  const offset = day === 0 ? 1 : 8 - day
-  d.setDate(d.getDate() + offset)
-  return d.toISOString().slice(0, 10)
+  return nextWeekdayDateKey(1)
 }
 function quickWeekend() {
-  // 取最近的周六
-  const d = new Date()
-  const day = d.getDay()
-  const offset = day === 6 ? 7 : (6 - day)
-  d.setDate(d.getDate() + offset)
-  return d.toISOString().slice(0, 10)
+  return nextWeekdayDateKey(6)
 }
 
 function logout() {
